@@ -1,6 +1,6 @@
 # Waypoint architecture
 
-Waypoint runs in the browser. A static host serves the application, and the user controls progress through curated indoor directions. The app has no backend, account, telemetry, location tracking or cross-device sync.
+Waypoint runs in the browser. A static host serves the application, and the user controls progress through curated indoor directions. The app has no backend, account, telemetry, server-side location reporting or cross-device sync.
 
 ```mermaid
 flowchart TD
@@ -34,7 +34,7 @@ flowchart TD
 - Published directions describe sequences, without distances or a complete connected floor graph. Selecting a landmark takes the suffix of a documented sequence. The app cannot infer arbitrary paths between rooms. The GSS Loft has one documented elevator route.
 - The in-memory trip contains the selected place, mode, starting index and remaining sequence. Pause preserves it while browsing within the tab. A reload ends progress. Replacing a paused route requires confirmation. Recovery starts a new sequence at the chosen landmark.
 - Local storage key `waypoint.local.v1` holds preferences, saved IDs, recent IDs and short personal notes. Restore checks types and identifiers. Notes are escaped before rendering and limited to 240 characters. They are readable by anyone using the same browser profile. Erasing data overwrites the record with defaults. If storage fails, state remains in memory.
-- Search and navigation work locally. External UBC links require connectivity. Speech availability and network use depend on the browser voice. Personal notes are excluded from spoken instructions.
+- Search and navigation work locally. External UBC links require connectivity. Browser voices may use a network service. Bundled prompts support offline playback when the device lacks a working English voice. Personal notes are excluded from spoken instructions.
 - The guide uses large controls, explicit progress, a full route overview and manual recovery. [Ruddle et al.](https://doi.org/10.3758/s13421-010-0054-z) found fewer navigation errors with local landmarks in a virtual environment. This informs the interface. No usability outcomes have been measured for Waypoint itself.
 
 ## Direction sources
@@ -51,4 +51,31 @@ To add a place, supply a stable unique ID, display metadata, keywords, source UR
 ## Reproduction
 
 Run `node --test` and serve dist as described in README. In a browser, search for 109, save it, add a note, and start guidance. Pause and resume. In Room 25's stair route, recover at Double doors and confirm arrival. Switch to dark mode and Largest, reload and verify persistence. Check 320 px, 390 px and desktop widths. Clear recent places and verify saved destinations remain.
+
+
+## Campus map and audio
+
+```mermaid
+flowchart TD
+  A["UBC GeoJSON"] --> B["prepare.cjs"]
+  B --> C["Local geometry"]
+  C --> D["Canvas map"]
+  E["Locate me"] --> F["Browser permission"]
+  F --> G["Temporary position and accuracy"]
+  G --> D
+  H["Guide step"] --> I["Device speech"]
+  I -->|Missing or failed voice| J["Local MP3 prompt"]
+```
+
+The renderer uses a local metre grid anchored at 49.266 N, 123.25 W. It draws approximate extruded exterior footprints using height attributes, pan and rotation, an orthographic tilt, hit testing and label collision checks. Heights are rounded to metres and missing heights stay flat. Interior courtyard holes and roof shapes are omitted. The guide covers five destinations. Building selection gives context only. Woodward directions start at IRC. The old path layer must not be used to determine closures, accessible routes or safe crossings.
+
+Location is opt-in via watchPosition over HTTPS. Stop tracking, leave the map, hide the page or leave the covered area to discard the fix. The map never advances indoor steps. Access may be blocked on embedded or local pages. No position is sent to an app server. The browser or OS may use its own location service.
+
+The map snapshot includes 315 building records, 660 road lines and 2,954 path lines. To regenerate, run `node prepare.cjs buildings.geojson roads.geojson paths.geojson` with these [PDDL 1.0](https://opendatacommons.org/licenses/pddl/1-0/) inputs, in order.
+
+1. [UBC Vancouver buildings](https://github.com/UBCGeodata/ubc-geospatial-opendata/blob/master/ubcv/locations/geojson/ubcv_buildings.geojson)
+2. [Roads](https://github.com/UBCGeodata/ubcv-routes/blob/master/geojson/ubcv_roads.geojson)
+3. [Paths and sidewalks](https://github.com/UBCGeodata/ubcv-routes/blob/master/geojson/ubcv_paths_sidewalks.geojson) from the 2016 network.
+
+Run `node voices.cjs` with FFmpeg and its Flite filter installed to regenerate offline prompts after edits. The device reads the current step when the preference is enabled. Missing or failed voices use the matching synthetic prompt. Playback stops on page hide or navigation. The photo links open [Woodward spaces](https://woodward.library.ubc.ca/spaces/teaching-spaces/) and the [GSS venue guide](https://gss.ubc.ca/wp-content/uploads/2024/11/Venue-Rental-Guide-Booklet.pdf#page=11). Mary Bollert Hall uses the campus facilities listing.
 

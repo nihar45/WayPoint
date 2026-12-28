@@ -24,8 +24,9 @@ const key='waypoint.local.v1'
 let data=restore(null),volatile=false
 try{data=restore(localStorage.getItem(key))}catch{volatile=true}
 let prefs=data.prefs, page='home', current=places[0],mode=prefs.mode,start=0,index=0,query='', filter='All',trip=null,timer
-const speech='speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
-const mobile=matchMedia('(max-width: 800px)')
+const speech=typeof Audio!=='undefined'
+const synth='speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
+
 const scheme=matchMedia('(prefers-color-scheme:dark)')
 const dialog=$('dialog')
 function notify(msg){
@@ -45,7 +46,7 @@ function theme(){
  r.dataset.motion=prefs.motion
  r.style.fontSize=({Standard:100,Large:112.5,Largest:125})[prefs.size]+'%'
 }
-scheme.onchange=theme
+scheme.onchange=()=>{theme();updateMap()}
 function button(act,label,cls='',attrs=''){
  return `<button data-act="${act}" class="${cls}" ${attrs}>${label}</button>`
 }
@@ -61,25 +62,69 @@ function results(){
  const base=page==='saved'?data.saved.map(id=>places.find(p=>p.id===id)):filter==='Recent'?data.recent.map(id=>places.find(p=>p.id===id)):places.filter(p=>filter==='All'||p.building===filter)
  return search(base,query)
 }
+const photos={
+ lab:['Teaching room photos','https://woodward.library.ubc.ca/spaces/teaching-spaces/'],
+ mc:['Teaching room photos','https://woodward.library.ubc.ca/spaces/teaching-spaces/'],
+ desk:['Library photos','https://woodward.library.ubc.ca/spaces/'],
+ loft:['Loft photos · PDF','https://gss.ubc.ca/wp-content/uploads/2024/11/Venue-Rental-Guide-Booklet.pdf#page=11'],
+ office:['Building information','https://facilities.ubc.ca/resources/mary-bollert-hall/']
+}
+function photoLink(p){
+ const [label,url]=photos[p.id]
+ return `<a class="photos" href="${url}" target="_blank" rel="noopener">${label} ↗</a>`
+}
+const sketches={
+ lab:'<path fill="#d69a72" d="M11 12h30v23H11z"/><path d="M8 9h30v22H8zM9 26h29M17 38h13m-8-7-1 7m5-7 1 7M14 22l6-6 5 3 6-6M27 13h4v4"/>',
+ mc:'<path fill="#d2b173" d="M6 17q10-3 19 4 9-7 19-5v21q-9-1-19 4-8-4-19-3Z"/><path d="M4 13q10-2 20 4 9-6 20-4v21q-12-2-20 4-8-5-20-4Zm20 4v21m-15-19q6 0 10 3m-10 3q6 0 10 3m10-6 9-3m-9 9 9-3"/>',
+ loft:'<path fill="#8caa97" d="M10 22h26q0 17-12 17T10 22Z"/><path d="M7 18h27q0 18-14 18T7 18Zm27 3q9-3 7 4-1 5-9 5M6 39h32M16 14c-5-5 4-5 1-10m7 10c-4-4 4-5 1-9"/>',
+ office:'<path fill="#af9baf" d="M9 19h32v22H9z"/><path d="M6 15h35v23H6zM17 15V9h13v6M7 21l16 5 17-5M21 25h5v5h-5zM10 33h6"/>',
+ desk:'<path fill="#e3ab73" d="M9 33q2-16 16-16t16 16Z"/><path d="M7 30q1-16 16-16t16 16ZM4 35h38M20 9h6m-3 0v5m-10 11q2-5 7-6M5 13 2 10m39 3 3-3"/>'
+}
+function sketch(id){return `<svg viewBox="0 0 48 48" class="sketch" aria-hidden="true">${sketches[id]}</svg>`}
+function mapPanel(){
+ return `<section class="atlas" aria-label="Campus map">
+ <div class="viewport">
+ <canvas tabindex="0" aria-label="Campus buildings. Drag or use arrow keys to pan. Plus and minus to zoom." id="terrain"></canvas>
+ <button id="north" title="Point north" aria-label="Point north"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#bb5438" stroke="none" d="M12 1 6 14l6-3 6 3Z"/><path d="M6 14l6-3 6 3-6 9Z" fill="currentColor"/></svg></button>
+ <div class="tools"><button id="tilt" title="Switch map view">2D</button><button id="rotate" aria-label="Rotate map" title="Rotate map">↻</button></div>
+ <div class="tools zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
+ <button id="recenter" hidden aria-label="Follow location" title="Follow location">◎</button>
+ </div>
+ <div class="caption"><div><strong id="mapTitle"></strong><small id="mapMeta"></small></div>
+ <div class="row"><button id="resetMap">Overview</button>
+ <button id="track">${icon('go')}<span>Locate me</span></button></div></div>
+ <small id="mapStatus" role="status"></small>
+ <details class="credit"><summary>Map data & location</summary>Approximate building outlines and heights from <a href="https://github.com/UBCGeodata/ubc-geospatial-opendata" target="_blank" rel="noopener">UBC Geodata</a>. Paths date to 2016. This map shows buildings, not accessible routes or entrances. Locate me uses your device position on this screen only. The circle shows estimated accuracy. Position may drift indoors. No location history is stored.</details></section>`
+}
+function buildingMatches(){
+ const q=query.toLowerCase().trim()
+ if(page!=='home'||q.length<2||filter!=='All')return []
+ return structures.filter(b=>(b.name+' '+b.code+' '+b.address).toLowerCase().includes(q)).sort((a,b)=>Number(b.code.toLowerCase()===q)-Number(a.code.toLowerCase()===q)).slice(0,6)
+}
+function showPreview(){
+ $('main').innerHTML=button('return',icon('back')+'Destinations','text')+'<div class="split explorer preview">'+mapPanel()+'<section id="detail" class="panel">'+detail()+'</section></div>'
+ focusBuilding(building(current.id));mountMap()
+}
+
+
 function cards(){
- const list=results()
+ const list=results(),extra=buildingMatches()
  if(!list.includes(current)&&list.length)choose(list[0])
- $('#count').textContent=list.length+' destination'+(list.length===1?'':'s')
- $('#list').innerHTML=list.length?list.map(p=>`<div class="item ${p===current?'selected':''}">${button('place:'+p.id,`<span class="pic ${p.id}">${icon(p.icon)}</span><span><strong>${p.title}</strong><small>${p.building} · ${p.room}</small></span>`,'place',p===current?'aria-current="true"':'')}${bookmark(p)}</div>`).join(''):`<div class="empty">${page==='saved'&&!data.saved.length?'Save a destination with the bookmark button.':filter==='Recent'&&!data.recent.length?'Start a route to see it here.':'No matches. Try a building, room number or place name.'}<br>${button('home', 'Show all destinations','text')}</div>`
- $('#detail').innerHTML=list.length?detail():''
- $('#detail').hidden=!list.length
+ $('#count').textContent=(list.length+extra.length)+' destination'+(list.length+extra.length===1?'':'s')
+ $('#list').innerHTML=list.length?list.map(p=>`<div class="item">${button('place:'+p.id,`<span class="pic ${p.id}">${sketch(p.id)}</span><span><strong>${p.title}</strong><small>${p.building} · ${p.room}</small></span>`,'place')}${bookmark(p)}</div>`).join(''):extra.length?'':`<div class="empty">${page==='saved'&&!data.saved.length?'Save a destination with the bookmark button.':filter==='Recent'&&!data.recent.length?'Start a route to see it here.':'No matches. Try a building, room number or place name.'}<br>${button('home', 'Show all destinations','text')}</div>`
+ if(extra.length)$('#list').insertAdjacentHTML('beforeend','<h3>Buildings on map</h3>'+extra.map(b=>button('building:'+structures.indexOf(b),'<span>'+esc(b.name)+'<small>'+esc(b.address)+'</small></span>'+icon('pin'),'jump')).join(''))
 }
 function choose(p){current=p;mode=p.onlyLift?'lift':prefs.mode;start=0}
 function explore(){
  const saved=page==='saved'
- $('main').innerHTML=`<section class="hero ${saved?'short':''}"><div class="eyebrow">${icon(saved?'saved':'pin')}${saved?'Your shortcuts':'Indoor directions'}</div><h1>${saved?'Saved places':'Where to?'}</h1>
- <form role="search">${icon('search')}<input id="query" aria-label="Find a destination" placeholder="Search places" value="${esc(query)}" autocomplete="off" maxlength="90">${button('clear',icon('close'),'square','type="button" aria-label="Clear search" '+(query?'':'hidden'))}</form></section>
+ $('main').innerHTML=`<section class="hero ${saved?'short':''}"><div class="eyebrow">${saved?'Your shortcuts':'Campus guide'}</div><h1>${saved?'Saved places':'Where to?'}</h1>
+ <form role="search">${icon('search')}<input id="query" aria-label="Find a destination" placeholder="Find a room or building" value="${esc(query)}" autocomplete="off" maxlength="90">${button('clear',icon('close'),'square','type="button" aria-label="Clear search" '+(query?'':'hidden'))}</form></section>
  ${trip?button('resume',icon('go')+'Resume · '+trip.p.title+icon('arrow'),'resume'):''}
- <div class="split"><section><div class="row"><h2>${saved?'Bookmarks':'Destinations'}</h2>${saved?'':`<select id="filter" aria-label="Filter destinations">${['All',...new Set(places.map(p=>p.building)),...(prefs.history?['Recent']:[])].map(v=>`<option value="${v}" ${v===filter?'selected':''}>${v==='All'?'All buildings':v}</option>`).join('')}</select>`}</div>
- <span id="count" role="status" class="sr"></span><div id="list"></div></section><section class="panel" id="detail"></section></div>`
- cards()
+ <div class="split explorer">${mapPanel()}<section class="directory"><div class="row"><h2>${saved?'Bookmarks':'Destinations'}</h2>${saved?'':`<select id="filter" aria-label="Filter destinations">${['All',...new Set(places.map(p=>p.building)),...(prefs.history?['Recent']:[])].map(v=>`<option value="${v}" ${v===filter?'selected':''}>${v==='All'?'All buildings':v}</option>`).join('')}</select>`}</div>
+ <span id="count" role="status" class="sr"></span><div id="list"></div></section></div>`
+ mountMap();cards()
  $('#query').oninput=e=>{query=e.target.value;$('[data-act=clear]').hidden=!query;cards()}
- $('form').onsubmit=e=>{e.preventDefault();if(results().length)act('place:'+results()[0].id)}
+ $('form').onsubmit=e=>{e.preventDefault();if(results().length)act('place:'+results()[0].id);else if(buildingMatches().length)act('building:'+structures.indexOf(buildingMatches()[0]))}
  if($('#filter'))$('#filter').onchange=e=>{filter=e.target.value;cards()}
 }
 function detail(){
@@ -91,11 +136,10 @@ function detail(){
  <label>Route preference</label>${controls}</div>
  ${button('start',icon('go')+'Start directions · '+(route.length-start)+' step'+(route.length-start===1?'':'s'),'primary')}
  <div class="links">${button('overview',icon('route')+'View steps','text')}${button('note',icon('note')+(data.notes[p.id]?'Edit note':'Add note'),'text')}</div>
- <small class="source">Manual guidance · <a target="_blank" rel="noopener" href="${p.source}">UBC directions ↗</a></small>`
+ <small class="source">${photoLink(p)} · <a target="_blank" rel="noopener" href="${p.source}">UBC directions ↗</a></small>`
 }
 function drawDetail(){
- if(page==='detail')$('main').innerHTML=button('return',icon('back')+'Destinations','text')+'<section class="panel">'+detail()+'</section>'
- else $('#detail').innerHTML=detail()
+ $('#detail').innerHTML=detail()
 }
 function modal(title,html){
  dialog.innerHTML=`<div class="row"><h2 id="caption">${title}</h2>${button('close',icon('close'),'square','aria-label="Close"')}</div>${html}`
@@ -104,12 +148,30 @@ function modal(title,html){
 function sequence(route,active=-1){
  return route.map(([name,desc],i)=>`<div class="step ${i===active?'now':''}"><b>${i+1}</b><span><strong>${name}</strong><small>${desc}</small></span></div>`).join('')
 }
-function say(text){
+let utterance,player,failedVoice=false
+function silence(){
+ utterance=null
+ if(synth)speechSynthesis.cancel()
+ if(player){player.pause();player=null}
+}
+function say(text,short=text){
  if(!speech)return
- speechSynthesis.cancel()
- const u=new SpeechSynthesisUtterance(text)
- u.lang='en-CA';u.rate={Normal:1,Slow:.8,Fast:1.2}[prefs.speed]
- u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))notify('Speech unavailable. Check your device voice settings.')}
+ silence()
+ const rate={Normal:1,Slow:.8,Fast:1.2}[prefs.speed]
+ function fallback(){
+  if(!prompts[short])return notify('No recording for this step.')
+  const a=player=new Audio('data:audio/mpeg;base64,'+prompts[short])
+  a.playbackRate=rate
+  a.play().catch(()=>{if(a===player)notify('Audio unavailable. Check media permissions and volume.')})
+ }
+ if(!synth||failedVoice||!speechSynthesis.getVoices().some(v=>v.lang.startsWith('en')))return fallback()
+ const u=utterance=new SpeechSynthesisUtterance(text)
+ u.lang='en-CA';u.rate=rate
+ u.onerror=e=>{
+  if(u!==utterance||['interrupted','canceled'].includes(e.error))return
+  failedVoice=true;fallback()
+ }
+ speechSynthesis.resume()
  speechSynthesis.speak(u)
 }
 function guide(){
@@ -121,9 +183,9 @@ function guide(){
  <h1>${name}</h1><p>${desc}</p>
  ${data.notes[p.id]?'<p class="notice">Your note · '+esc(data.notes[p.id])+'</p>':''}
  <div class="row">${button('prev',icon('back'),'square','aria-label="Previous step" '+(!index?'disabled':''))}${button('next',index===route.length-1?'I’ve arrived '+icon('check'):'Next step '+icon('arrow'),'primary')}</div>
- ${button('lost','Find a familiar landmark','text')}<small>Advance manually. Follow posted signs and check lift availability on site.</small></section>
+ ${button('lost','Find a familiar landmark','text')}<small>Advance manually. Follow posted signs and check lift availability on site.</small><p class="guideLink">${photoLink(p)}</p></section>
  <section class="panel"><h2>Route overview</h2>${sequence(route,index)}</section></div>`
- if(prefs.voice)say(name+'. '+desc)
+ if(prefs.voice)say('Step '+(index+1)+' of '+route.length+'. '+name+'. '+desc,desc)
 }
 
 
@@ -136,7 +198,7 @@ function settings(){
  $('main').innerHTML=`<div class="settings"><h1>Settings</h1><p>${volatile?'Storage unavailable. Changes only last in this tab.':'Changes are saved in this browser.'}</p>
  <h2>Directions</h2><section class="panel">
  ${setting('mode','Preferred route','Applies when opening a destination. A lift or ramp may be required. ',[['lift','Avoid stairs'],['stairs','Use stairs']])}
- ${speech?setting('voice','Read steps aloud','Speak each step as you advance.')+setting('speed','Speech speed','Use the device voice.',options('Slow Normal Fast'))+button('test','Test voice','text'):'<p>This browser does not support speech.</p>'}</section>
+ ${speech?setting('voice','Read steps aloud','Hear each instruction and the arrival confirmation.')+setting('speed','Speech speed','Device voice or offline recording.',options('Slow Normal Fast'))+button('test','Test voice','text'):'<p>This browser does not support speech.</p>'}</section>
  <h2>Appearance</h2><section class="panel">
  ${setting('theme','Theme','System follows your device.',[['system','System'],['light','Light'],['dark','Dark']])}
  ${setting('size','Text size','Scales text throughout the app.',options('Standard Large Largest'))}
@@ -144,7 +206,7 @@ function settings(){
  ${setting('motion','Reduce motion','Disable interface transitions.')}</section>
  <h2>Privacy and data</h2><section class="panel">
  ${setting('history','Remember recent places','Turning this off clears recent destinations.')}
- <p>No GPS or account required. Bookmarks and personal notes stay in this browser.</p>
+ <p>Location is optional and never saved. Bookmarks and personal notes stay in this browser.</p>
  ${button('clearHistory','Clear recent places','text',data.recent.length?'':'disabled')}
  ${button('reset','Reset preferences','text')}
  ${button('erase','Erase all Waypoint data','text danger')}</section>
@@ -152,9 +214,14 @@ function settings(){
 }
 let origin='home'
 function render(){
+ if(campus.canvas){
+  campus.observer.disconnect()
+  campus.canvas=null
+  if(!['home','saved','detail'].includes(page))stopLocation()
+ }
  theme();navigation()
  if(page==='settings')settings()
- else if(page==='detail')drawDetail()
+ else if(page==='detail')showPreview()
  else if(page==='guide')guide()
  else if(page==='done')$('main').innerHTML=`<section class="panel done">${icon('check')}<h1>Route complete</h1><p>${current.title} · ${current.building}</p>${button('home','Explore destinations','primary')}</section>`
  else explore()
@@ -170,17 +237,18 @@ function launch(){
 function act(action){
  const [a,value]=action.split(':')
  const p=places.find(v=>v.id===value)
- if(speech&&a!=='save')speechSynthesis.cancel()
+ if(speech&&a!=='save')silence()
  if(dialog.open)dialog.close()
  switch(a){
  case 'home':case 'saved':case 'settings':
-   page=a;query='';filter='All';choose(places[0]);break
+   page=a;query='';filter='All';overview();choose(places[0]);break
  case 'return':page=origin;break
  case 'clear':query='';$('#query').value='';$('[data-act=clear]').hidden=true;cards();$('#query').focus();return
+ case 'building':
+   focusBuilding(structures[Number(value)]);$('#query').blur();$('.atlas').scrollIntoView({block:'center'});return
  case 'place':
    choose(p);origin=page
-   if(mobile.matches){page='detail';break}
-   cards();$('#from').focus({preventScroll:true});return
+   page='detail';break
  case 'save':{
    const old=data.saved.includes(value)
    data.saved=old?data.saved.filter(id=>id!==value):[...data.saved,value]
@@ -205,8 +273,8 @@ function act(action){
  case 'pause':page='home';query='';filter='All';break
  case 'resume':current=trip.p;mode=trip.mode;start=trip.start;page='guide';break
  case 'prev':index=Math.max(0,index-1);break
- case 'next':if(++index===trip.route.length){trip=null;page='done'}break
- case 'say':say(trip.route[index].join('. '));return
+ case 'next':if(++index===trip.route.length){trip=null;page='done';if(prefs.voice)say('Route complete. '+current.title,'Route complete.')}break
+ case 'say':say(trip.route[index].join('. '),trip.route[index][1]);return
  case 'test':say('Waypoint. Continue straight to the information desk.');return
  case 'lost':
   modal('Where are you?',`<p>Select a landmark to resume directions from there.</p>`+steps(trip.p,trip.mode).map(([name],i)=>button('jump:'+i,name+icon('right'),'jump')).join(''));return
@@ -234,11 +302,18 @@ document.addEventListener('change',e=>{
  if(!k)return
  prefs[k]=t.type==='checkbox'?t.checked:t.value
  if(!prefs.history){data.recent=[];$('[data-act=clearHistory]').disabled=true}
- if(speech)speechSynthesis.cancel()
- persist();theme()
+ if(speech)silence()
+ persist();theme();if(k==='voice'&&prefs.voice)say('Spoken directions are on.')
 })
 render()
 
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
  navigator.serviceWorker.register('./sw.js').catch(()=>notify('Offline cache unavailable. Keep this page open for directions.'))
 }
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+  if(campus.watch!==null)stopLocation('Tracking stopped while hidden. Tap Locate me to resume.')
+  if(speech)silence()
+ }
+})
+window.addEventListener('pagehide',()=>stopLocation())
