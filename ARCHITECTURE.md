@@ -79,3 +79,9 @@ The map snapshot includes 315 building records, 660 road lines and 2,954 path li
 
 Run `node voices.cjs` with FFmpeg and its Flite filter installed to regenerate offline prompts after edits. The device reads the current step when the preference is enabled. Missing or failed voices use the matching synthetic prompt. Playback stops on page hide or navigation. The photo links open [Woodward spaces](https://woodward.library.ubc.ca/spaces/teaching-spaces/) and the [GSS venue guide](https://gss.ubc.ca/wp-content/uploads/2024/11/Venue-Rental-Guide-Booklet.pdf#page=11). Mary Bollert Hall uses the campus facilities listing.
 
+
+## Room directory and outdoor previews
+
+Search ICCS or Sauder from Explore. The 326 ICICS labels are whole room-like identifiers extracted from the [Imager all-floor drawing](https://www.cs.ubc.ca/labs/imager/images_2021/allfloors.pdf). Extraction can miss fragmented labels and include service spaces. [Department maps](https://www.cs.ubc.ca/our-department/maps) pair West level N with X level N+1. The 36 Henry Angus references come from [Sauder booking](https://booking.sauder.ubc.ca/), [UBC Learning Spaces](https://learningspaces.ubc.ca/) and published classroom references. Coverage is partial. Check signage and access permissions.
+
+dist/routes.js uses Dijkstra over shared rounded vertices of the historical path lines. The line starts near the fix and ends at a connected vertex near the building centre. Distance excludes gaps. A 60 m accuracy cutoff, 55 m start snap limit and destination radius check reject some poor matches. Geometry may omit crossings or connect distinct levels. Preview only. Neither the floor PDFs nor room identifiers supply a validated indoor graph.

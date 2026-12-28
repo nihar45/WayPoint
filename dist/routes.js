@@ -1,0 +1,88 @@
+const iccs=["001","002","004","005","008","011","014","015","016","021","025","027","029","031","033","039","042","043","045","046","047","048","049","051","052","061","061A","061B","061C","061D","062","064","065","067","073","075","077","079","081","083","085","087","088","089","091","092","093","096","103","104","105","106","106A","107","108","109","111","113","115","117","119","121","123","125","127","129","131","133","135","137","139","141","143","144","145","146","151","155","161","162","163","164","165","167","169","171","173","175","177","179","181","183","185","187","188","189","191","193","201","201A","201B","201C","201D","201F","201G","202","204","206","208","211","211A","212","215","216","217","219","221","223","225","226","227","228","229","231","232","233","234","235","237","238","239","241","243","245","246","247","249","251","253","255","261","262","262A","263","265","267","269","271","272","273","275","276","277","278","279","281","283","285","288","289","289A","289B","289C","301","303","304","305","306","306A","307","308","309","311","313","315","317","319","321","323","325","327","329","331","333","335","337","339","341","342","343","345","347","348","351","353","355","357","359","361","362","363","365","367","369","371","373","375","377","379","381","383","385","387","388","389","391","393","X001","X003","X009","X009A","X010","X015","X024","X024A","X027","X028","X034","X035","X039","X040","X050","X051","X060","X139","X140","X150","X165","X209","X210","X220","X221","X224","X226","X227","X237","X239","X240","X241","X250","X251","X260","X309","X310","X315","X321","X327","X330","X334","X337","X339","X340","X341","X350","X351","X360","X400","X409","X410","X415","X421","X427","X432","X435","X440","X450","X452","X460","X468","X508","X509","X510","X515","X518","X521","X527","X530","X535","X540","X550","X552","X560","X568","X635","X640","X650","X652","X660","X702","X702A","X704","X704A","X704B","X709","X710","X710A","X711","X715","X717","X717A","X717B","X718","X724","X725","X725A","X725B","X727","X727A","X727B","X727C","X835","X836","X840","X850","X860","X860A"]
+const angus='092 093 094 095 096 098 122A 132 133 232 234 235 237 241 243 254 291 293 295 332 343 345 350 432 434 435 437 451 491 491A 491B 491C 492 492A 492B 492C'.split(' ')
+const classroom='098 235 241 254 343 345 350 432 434 435 437 491'.split(' ')
+const rooms=[...iccs.map(n=>['ICCS',n]),...angus.map(n=>['ANGU',n])]
+function roomHits(q){
+ const terms=q.trim().toUpperCase().replace(/ROOM|#/g,'').replace(/(ICICS|ICCS|ANGU|HA|SAUDER)(?=[X0-9])/g,'$1 ').trim().split(/\s+/)
+ if(!terms[0])return []
+ return rooms.filter(([code,n])=>terms.every(t=>n.startsWith(t)||(code==='ICCS'?['ICCS','ICICS','CS']:['ANGU','HA','SAUDER','HENRY','ANGUS']).includes(t))).sort((a,b)=>Number(terms.includes(b[1]))-Number(terms.includes(a[1])))
+}
+function roomLink(code,n){
+ if(code==='ANGU')return classroom.includes(n)?'https://learningspaces.ubc.ca/classrooms/angu-'+n+'/':'https://booking.sauder.ubc.ca/'
+ const floor=n.startsWith('X')?Number(n[1]):Number(n[0])+1
+ return floor===8?'https://www.cs.ubc.ca/our-department/maps':'https://www.cs.ubc.ca/sites/default/files/pages/'+(floor===3?'2010/':'')+'level'+(floor>=6?'6-7':floor)+'.pdf'
+}
+const nodes=new Map()
+for(const line of terrain.walks){
+ let last
+ for(const point of line){
+  const key=point.join()
+  if(!nodes.has(key))nodes.set(key,{point,edges:new Map()})
+  const v=nodes.get(key)
+  if(last&&last!==v){
+   const d=Math.hypot(point[0]-last.point[0],point[1]-last.point[1])
+   last.edges.set(v,d);v.edges.set(last,d)
+  }
+  last=v
+ }
+}
+function pathTo(from,to){
+ let start,best=55
+ for(const v of nodes.values()){
+  const d=Math.hypot(v.point[0]-from.x,v.point[1]-from.y)
+  if(d<best){best=d;start=v}
+ }
+ if(!start)return null
+ const open=new Set([start]),dist=new Map([[start,0]]),parent=new Map()
+ let end,closest=Infinity
+ while(open.size){
+  let u
+  for(const v of open)if(!u||dist.get(v)<dist.get(u))u=v
+  open.delete(u)
+  const gap=Math.hypot(u.point[0]-to.x,u.point[1]-to.y)
+  if(gap<closest){closest=gap;end=u}
+  for(const [v,w] of u.edges){
+   const alt=dist.get(u)+w
+   if(alt<(dist.get(v)??Infinity)){dist.set(v,alt);parent.set(v,u);open.add(v)}
+  }
+ }
+ if(closest>to.r+20)return null
+ const points=[]
+ for(let u=end;u;u=parent.get(u))points.push(u.point)
+ return {points:points.reverse(),length:Math.round(dist.get(end))}
+}
+let demo=false,cacheKey='',cachedPath
+function currentPath(){
+ const from=campus.fix||(demo?building('loft'):null),to=campus.selected
+ if(!from||!to||from.accuracy>60)return null
+ const key=[Math.round(from.x),Math.round(from.y),to.x,to.y].join()
+ if(key!==cacheKey){cachedPath=pathTo(from,to);cacheKey=key}
+ return cachedPath
+}
+function routeControls(){
+ const b=campus.selected,box=$('#trail')
+ box.hidden=!b
+ if(!b)return
+ const p=currentPath()
+ $('#sample').hidden=!!campus.fix
+ $('#sample').textContent=demo?'Clear preview':'Preview from AMS Nest'
+ $('#trailText').textContent=p?(campus.fix?'From near your location':'Preview from AMS Nest')+' · '+p.length+' m on mapped paths. Ends near the building.':campus.fix||demo?'No reliable connection. Check location accuracy or use UBC Wayfinding.':'Use Locate me to draw a path toward this building.'
+}
+function drawTrail(ctx,project){
+ const p=currentPath()
+ if(!p)return
+ ctx.beginPath()
+ p.points.forEach(([x,y],i)=>i?ctx.lineTo(...project(x,y)):ctx.moveTo(...project(x,y)))
+ ctx.lineWidth=7;ctx.strokeStyle='white';ctx.stroke()
+ ctx.lineWidth=4;ctx.strokeStyle='#225aa1';ctx.stroke()
+ for(const point of [p.points[0],p.points.at(-1)]){
+  ctx.beginPath();ctx.arc(...project(...point),5,0,2*Math.PI);ctx.fillStyle='#225aa1';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke()
+ }
+}
+function fitRoute(){
+ const p=currentPath()
+ if(!p)return
+ const [x,y,r]=bounds([...p.points,[campus.selected.x,campus.selected.y]])
+ setCenter(x,y);camera.angle=0
+ camera.zoom=clamp(290/(r+40),.68,3)
+}

@@ -253,3 +253,8 @@ h2,.panel>h2{font:normal 1.85rem/1.12 Georgia,serif;letter-spacing:-.04em}
 }
 @media(max-width:350px){.pic{display:none}.directory h2{font-size:1.35rem}}
 
+.roomIndex{max-height:340px;overflow:auto}
+.browse{display:flex;gap:8px;margin:8px 0}
+.browse button,#sample{background:var(--tint);font-size:.86rem}
+#roomInfo:not(:empty),#trail{padding:10px 0;border-top:1px solid var(--line)}
+#sample{margin:6px 0}

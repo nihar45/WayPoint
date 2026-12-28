@@ -47,3 +47,11 @@ test('backup recording for every direction and voice control',()=>{
   assert.ok(Buffer.from(prompts[line],'base64').length>1000)
  }
 })
+test('room lookups and connected outdoor previews',()=>{
+ const ctx={}
+ vm.runInNewContext(['terrain','map','model','routes'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')+`
+ this.counts=['ICCS','Sauder','HA 098','ICCS X150'].map(q=>roomHits(q).length)
+ this.lengths=['ANGU','ICCS'].map(code=>pathTo(building('loft'),structures.find(b=>b.code===code)).length)`,ctx)
+ assert.deepEqual([...ctx.counts],[326,36,1,1])
+ assert.ok(ctx.lengths.every(n=>n>0))
+})

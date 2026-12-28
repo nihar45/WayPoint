@@ -20,12 +20,15 @@ function setCenter(x,y){
  camera.y=clamp(y,-950,1200)
 }
 function focusBuilding(b){
+ if($('#roomInfo'))$('#roomInfo').textContent=''
  campus.selected=b;campus.follow=false
  setCenter(b.x,b.y)
- camera.zoom=2.35
+ camera.zoom=2.35;fitRoute()
  updateMap()
 }
 function overview(){
+ demo=false
+ if($("#roomInfo"))$("#roomInfo").textContent=""
  campus.follow=false;campus.selected=null
  Object.assign(camera,{x:-65,y:-140,angle:0,zoom:1})
  updateMap()
@@ -41,7 +44,7 @@ function locate(){
  if(!window.isSecureContext||!navigator.geolocation){stopLocation('Location requires a supported browser and HTTPS.');return}
  campus.message='Waiting for location permission…'
  const token=++campus.stamp
- campus.follow=true
+ campus.follow=true;demo=false
  try{
   campus.watch=navigator.geolocation.watchPosition(({coords:c})=>{
    if(token!==campus.stamp)return
@@ -51,7 +54,7 @@ function locate(){
    }
    campus.fix={x,y,accuracy:c.accuracy}
    campus.message='Location · ±'+Math.ceil(c.accuracy)+' m'+(c.accuracy>50?' · Low accuracy':'')
-   if(campus.follow)setCenter(x,y)
+   if(campus.follow){if(campus.selected)fitRoute();else setCenter(x,y)}
    updateMap()
   },e=>{
    if(token===campus.stamp)stopLocation(['Location unavailable.','Location blocked. Allow it in your browser settings.','No location fix. Try outdoors.','Location timed out. Try again outdoors.'][e.code]||'Location unavailable.')
@@ -62,7 +65,7 @@ function locate(){
 function updateMap(){
  if(!campus.canvas?.isConnected)return
  const b=campus.selected
- $('#mapTitle').textContent=b?b.name:'Vancouver campus'
+ routeControls();$('#mapTitle').textContent=b?b.name:'Vancouver campus'
  $('#mapMeta').textContent=b?b.address:'Select a building to explore'
  $('#mapStatus').textContent=campus.message
  $('#track').setAttribute('aria-pressed',campus.watch!==null)
@@ -123,6 +126,7 @@ function paint(){
   }
   if(active||poi||b.code&&b.r*k>22)labels.push({b,active,poi,pos:project(b.x,b.y,h)})
  }
+ drawTrail(ctx,project)
  const used=[]
  labels.sort((a,b)=>(b.active*4+!!b.poi*2)-(a.active*4+!!a.poi*2)||b.b.r-a.b.r).forEach(({b,active,poi,pos:[x,y]})=>{
   const big=active||poi
@@ -210,7 +214,7 @@ function mountMap(){
    }
    act('place:'+pin.id);return
   }
-  campus.selected=b;updateMap()
+  $('#roomInfo').textContent='';campus.selected=b;fitRoute();updateMap()
  }
  el.onwheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoom(Math.exp(-e.deltaY*.01))}}
  el.onkeydown=e=>{
@@ -219,6 +223,7 @@ function mountMap(){
   if(e.key==='+'||e.key==='=')zoom(1.3)
   if(e.key==='-')zoom(1/1.3)
  }
+ $('#sample').onclick=()=>{demo=!demo;fitRoute();updateMap()}
  $('#plus').onclick=()=>zoom(1.4)
  $('#minus').onclick=()=>zoom(1/1.4)
  $('#north').onclick=()=>{camera.angle=0;updateMap()}
