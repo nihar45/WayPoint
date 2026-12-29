@@ -258,3 +258,13 @@ h2,.panel>h2{font:normal 1.85rem/1.12 Georgia,serif;letter-spacing:-.04em}
 .browse button,#sample{background:var(--tint);font-size:.86rem}
 #roomInfo:not(:empty),#trail{padding:10px 0;border-top:1px solid var(--line)}
 #sample{margin:6px 0}
+.browse{flex-wrap:wrap;align-items:center}
+.browse button,#floorPick{font-size:.83rem;padding-inline:10px}
+.roomIndex{max-height:480px}
+.roomIndex h4{background:var(--tint);margin:12px 0 0;padding:10px 12px;border-radius:12px;font-size:.9rem}
+.roomRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line)}
+.roomRow .jump{width:auto;flex:none;font-size:.89rem;padding:6px}
+.roomRow small{text-align:right;font-size:.8rem;line-height:1.8}
+.roomRow a,#roomInfo a{color:var(--accent)}
+#roomInfo{line-height:1.8}
+@media(max-width:420px){.roomRow{display:block}.roomRow small{text-align:left;padding-left:6px}}

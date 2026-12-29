@@ -52,6 +52,14 @@ test('room lookups and connected outdoor previews',()=>{
  vm.runInNewContext(['terrain','map','model','routes'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')+`
  this.counts=['ICCS','Sauder','HA 098','ICCS X150'].map(q=>roomHits(q).length)
  this.lengths=['ANGU','ICCS'].map(code=>pathTo(building('loft'),structures.find(b=>b.code===code)).length)`,ctx)
- assert.deepEqual([...ctx.counts],[326,36,1,1])
+ assert.deepEqual([...ctx.counts],[326,38,1,1])
  assert.ok(ctx.lengths.every(n=>n>0))
+})
+test('floor aliases, levels shared by lecture halls and wing labels',()=>{
+ const ctx={}
+ vm.runInNewContext(['terrain','map','model','routes'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')+';this.search=roomHits;this.loc=locationLabel;this.links=roomLinks',ctx)
+ for(const [query,n] of [['HA 4th floor','345'],['Sauder floor 5','491'],['B1','098'],['ICCS X1','X150'],['ICICS floor X1','X150'],['HA098','098'],['ICCS west wing level 2','201']])assert.ok(ctx.search(query).some(r=>r[1]===n),query)
+ assert.match(ctx.links('ANGU','345'),/angu-345/)
+ assert.match(ctx.links('ICCS','X150'),/level1.pdf/)
+ assert.match(ctx.loc('ICCS','X150'),/X wing/)
 })

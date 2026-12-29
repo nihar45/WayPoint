@@ -1,5 +1,5 @@
 // Cache the public app shell only. Device preferences and notes never enter Cache Storage.
-const cacheName='waypoint-shell-v4'
+const cacheName='waypoint-shell-v5'
 const files=['./','./index.html','./style.css','./voice.js','./terrain.js','./map.js','./model.js','./routes.js','./app.js','./campus.svg','./mark.svg']
 const urls=files.map(s=>new URL(s,self.registration.scope).href)
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files))))

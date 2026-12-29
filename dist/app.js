@@ -107,25 +107,41 @@ function showPreview(){
 }
 
 
+function showRoom(code,n){
+ focusBuilding(structures.find(b=>b.code===code))
+ const info=$('#roomInfo')
+ const inferred=code==='ANGU'&&!classroom.includes(n)
+ info.innerHTML='<strong>'+code+' '+n+' · '+locationLabel(code,n)+'</strong><small>'+(code==='ICCS'?'2366':'2053')+' Main Mall · '+(inferred?'Floor inferred from room number. ':'')+'Map shows the building.</small>'+roomLinks(code,n)
+}
 function cards(){
+ if($('#roomInfo'))$('#roomInfo').textContent=''
+
  const list=results(),extra=buildingMatches(),matches=page==='home'&&filter==='All'?roomHits(query):[]
  if(!list.includes(current)&&list.length)choose(list[0])
  $('#count').textContent=(list.length+extra.length)+' destination'+(list.length+extra.length===1?'':'s')
  $('#list').innerHTML=list.length?list.map(p=>`<div class="item">${button('place:'+p.id,`<span class="pic ${p.id}">${sketch(p.id)}</span><span><strong>${p.title}</strong><small>${p.building} · ${p.room}</small></span>`,'place')}${bookmark(p)}</div>`).join(''):extra.length||matches.length?'':`<div class="empty">${page==='saved'&&!data.saved.length?'Save a destination with the bookmark button.':filter==='Recent'&&!data.recent.length?'Start a route to see it here.':'No matches. Try a building, room number or place name.'}<br>${button('home', 'Show all destinations','text')}</div>`
- if(matches.length)$('#list').insertAdjacentHTML('beforeend','<h3>Room directory · '+matches.length+'</h3><div class="roomIndex">'+matches.map(([c,n])=>button('room:'+c+'-'+n,(c==='ANGU'?'Sauder · HA ':'ICCS ')+n+icon('right'),'jump')).join('')+'</div>')
+ if(matches.length)$('#list').insertAdjacentHTML('afterbegin',directory(matches))
+ const exact=matches.filter(([,n])=>query.toUpperCase().trim().endsWith(n))
+ if(exact.length===1)showRoom(...exact[0])
+ $('#count').textContent=matches.length+' rooms, '+list.length+' guides, '+extra.length+' buildings'
  if(extra.length)$('#list').insertAdjacentHTML('beforeend','<h3>Buildings on map</h3>'+extra.map(b=>button('building:'+structures.indexOf(b),'<span>'+esc(b.name)+'<small>'+esc(b.address)+'</small></span>'+icon('pin'),'jump')).join(''))
 }
 function choose(p){current=p;mode=p.onlyLift?'lift':prefs.mode;start=0}
 function explore(){
  const saved=page==='saved'
  $('main').innerHTML=`<section class="hero ${saved?'short':''}"><div class="eyebrow">${saved?'Your shortcuts':'Campus guide'}</div><h1>${saved?'Saved places':'Where to?'}</h1>
- <form role="search">${icon('search')}<input id="query" aria-label="Find a destination" placeholder="Find a room or building" value="${esc(query)}" autocomplete="off" maxlength="90">${button('clear',icon('close'),'square','type="button" aria-label="Clear search" '+(query?'':'hidden'))}</form></section>
+ <form role="search">${icon('search')}<input id="query" aria-label="Find a destination" placeholder="Room, floor or building" value="${esc(query)}" autocomplete="off" maxlength="90">${button('clear',icon('close'),'square','type="button" aria-label="Clear search" '+(query?'':'hidden'))}</form></section>
  ${trip?button('resume',icon('go')+'Resume · '+trip.p.title+icon('arrow'),'resume'):''}
  <div class="split explorer">${mapPanel()}<section class="directory"><div class="row"><h2>${saved?'Bookmarks':'Destinations'}</h2>${saved?'':`<select id="filter" aria-label="Filter destinations">${['All',...new Set(places.map(p=>p.building)),...(prefs.history?['Recent']:[])].map(v=>`<option value="${v}" ${v===filter?'selected':''}>${v==='All'?'All buildings':v}</option>`).join('')}</select>`}</div>
- ${saved?'':'<div class="browse">'+button('lookup:ICCS','ICCS rooms')+button('lookup:Sauder','Sauder rooms')+'</div>'}<span id="count"  role="status" class="sr"></span><div id="list"></div></section></div>`
+ ${saved?'':'<div class="browse">'+button('lookup:ICCS','ICCS rooms')+button('lookup:Sauder','Sauder rooms')+'<select aria-label="Browse floor" id="floorPick"><option value="">All floors</option>'+['B1','0','1','2','3','4','5','6','7','8'].map(v=>'<option value="'+v+'">Floor '+v+'</option>').join('')+'</select>'+'</div>'}<span id="count"  role="status" class="sr"></span><div id="list"></div></section></div>`
  mountMap();cards()
- $('#query').oninput=e=>{query=e.target.value;$('[data-act=clear]').hidden=!query;cards()}
- $('form').onsubmit=e=>{e.preventDefault();if(results().length)act('place:'+results()[0].id);else if(roomHits(query).length&&page==='home'&&filter==='All')act('room:'+roomHits(query)[0].join('-'));else if(buildingMatches().length)act('building:'+structures.indexOf(buildingMatches()[0]))}
+ if($('#floorPick'))$('#floorPick').onchange=e=>{
+  const base=/^(ICCS|ICICS|SAUDER|ANGU|HA)\b/i.exec(query)?.[0]||''
+  query=(base+(e.target.value?' floor '+e.target.value:'')).trim()
+  $('#query').value=query;filter='All';$('#filter').value=filter;$('[data-act=clear]').hidden=!query;cards()
+ }
+ $('#query').oninput=e=>{if($('#floorPick'))$('#floorPick').value='';query=e.target.value;$('[data-act=clear]').hidden=!query;cards()}
+ $('form').onsubmit=e=>{e.preventDefault();if(results().length)act('place:'+results()[0].id);else if(roomHits(query).length===1&&page==='home'&&filter==='All')act('room:'+roomHits(query)[0].join('-'));else if(buildingMatches().length)act('building:'+structures.indexOf(buildingMatches()[0]))}
  if($('#filter'))$('#filter').onchange=e=>{filter=e.target.value;cards()}
 }
 function detail(){
@@ -244,15 +260,13 @@ function act(action){
  case 'home':case 'saved':case 'settings':
    page=a;query='';filter='All';overview();choose(places[0]);break
  case 'return':page=origin;break
- case 'clear':query='';$('#query').value='';$('[data-act=clear]').hidden=true;cards();$('#query').focus();return
+ case 'clear':if($('#floorPick'))$('#floorPick').value='';query='';$('#query').value='';$('[data-act=clear]').hidden=true;cards();$('#query').focus();return
  case 'lookup':
    filter='All';$('#filter').value='All';$('#query').value=value;$('#query').oninput({target:$('#query')});return
  case 'room':{
    const [code,n]=value.split('-')
-   focusBuilding(structures.find(b=>b.code===code))
-   const wing=code==='ANGU'?'Henry Angus':n.startsWith('X')?'X wing':'West wing'
-   $('#roomInfo').innerHTML='<strong>'+wing+' · '+n+'</strong><br><a target="_blank" rel="noopener" href="'+roomLink(code,n)+'">'+(code==='ICCS'?'UBC floor plan':classroom.includes(n)?'UBC classroom details':'Sauder booking information')+' ↗</a> · Building approach only'
-   $('.atlas').scrollIntoView({block:'center'});return
+   showRoom(code,n)
+   $('#roomInfo').scrollIntoView({block:'center'});return
  }
  case 'building':
    focusBuilding(structures[Number(value)]);$('#query').blur();$('.atlas').scrollIntoView({block:'center'});return
