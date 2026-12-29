@@ -104,12 +104,6 @@ function showPreview(){
 }
 
 
-function showRoom(code,n){
- focusBuilding(structures.find(b=>b.code===code))
- const info=$('#roomInfo')
- const inferred=code==='ANGU'&&!classroom.includes(n)
- info.innerHTML='<strong>'+code+' '+n+' · '+locationLabel(code,n)+'</strong><small>'+(code==='ICCS'?'2366':'2053')+' Main Mall · '+(inferred?'Floor inferred from room number. ':'')+'Map shows the building.</small>'+roomLinks(code,n)
-}
 function cards(){
  if($('#roomInfo'))$('#roomInfo').textContent=''
 
@@ -118,8 +112,6 @@ function cards(){
  $('#count').textContent=(list.length+extra.length)+' destination'+(list.length+extra.length===1?'':'s')
  $('#list').innerHTML=list.length?list.map(p=>`<div class="item">${button('place:'+p.id,`<span class="pic ${p.id}">${sketch(p.id)}</span><span><strong>${p.title}</strong><small>${p.building} · ${p.room}</small></span>`,'place')}${bookmark(p)}</div>`).join(''):extra.length||matches.length?'':`<div class="empty">${page==='saved'&&!data.saved.length?'Save a destination with the bookmark button.':filter==='Recent'&&!data.recent.length?'Start a route to see it here.':'No matching records. Amenity coverage is partial. Try another building or clear the filter.'}<br>${button('home', 'Show all destinations','text')}</div>`
  if(matches.length)$('#list').insertAdjacentHTML('afterbegin',directory(matches))
- const exact=matches.filter(([,n])=>query.toUpperCase().trim().endsWith(n))
- if(exact.length===1)showRoom(...exact[0])
  $('#count').textContent=matches.length+' rooms, '+list.length+' guides, '+extra.length+' buildings'
  if(extra.length)$('#list').insertAdjacentHTML('beforeend',campusDirectory(extra))
  if(page==='home'){
@@ -132,7 +124,7 @@ function choose(p){current=p;mode=p.onlyLift?'lift':prefs.mode;start=0}
 function explore(){
  const saved=page==='saved'
  $('main').innerHTML=`<section class="hero ${saved?'short':''}"><div class="eyebrow">${saved?'Your shortcuts':'Campus guide'}</div><h1>${saved?'Saved places':'Where to?'}</h1>
- <form role="search">${icon('search')}<input id="query" aria-label="Find a destination" placeholder="Room, building or amenity" value="${esc(query)}" autocomplete="off" maxlength="90">${button('clear',icon('close'),'square','type="button" aria-label="Clear search" '+(query?'':'hidden'))}</form></section>
+ <form role="search">${icon('search')}<input id="query" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="matches" aria-label="Find a destination" placeholder="Room, building or amenity" value="${esc(query)}" autocomplete="off" maxlength="90">${button('clear',icon('close'),'square','type="button" aria-label="Clear search" '+(query?'':'hidden'))}<div id="matches" role="listbox" aria-label="Top matches" hidden></div></form></section>
  ${trip?button('resume',icon('go')+'Resume · '+trip.p.title+icon('arrow'),'resume'):''}
  <div class="split explorer">${mapPanel()}<section class="directory"><div class="row"><h2>${saved?'Bookmarks':'Destinations'}</h2>${saved?'':`<select id="filter" aria-label="Filter destinations">${[...modes,...(prefs.history?['Recent']:[])].map(v=>`<option value="${v}" ${v===filter?'selected':''}>${v==='All'?'All buildings':v}</option>`).join('')}</select>`}</div>
  ${saved?'':'<div class="browse scopes">'+modes.slice(1,6).map(m=>button("scope:"+m,m)).join("")+'</div><div class="browse">'+button('lookup:ICCS','ICCS rooms')+button('lookup:Sauder','Sauder rooms')+'<select aria-label="Browse floor" id="floorPick"><option value="">All floors</option>'+['B1','0','1','2','3','4','5','6','7','8'].map(v=>'<option value="'+v+'">Floor '+v+'</option>').join('')+'</select>'+'</div>'}<span id="count"  role="status" class="sr"></span><div id="list"></div></section></div>`
@@ -143,7 +135,7 @@ function explore(){
   $('#query').value=query;filter='All';$('#filter').value=filter;$('[data-act=clear]').hidden=!query;cards()
  }
  $('#query').oninput=e=>{if(page==='home'&&filter!=='All'&&/^(ICCS|ICICS|HA |Sauder|ANGU|X?\d)/i.test(e.target.value)){filter='All';$('#filter').value='All'}if($('#floorPick'))$('#floorPick').value='';query=e.target.value;$('[data-act=clear]').hidden=!query;cards()}
- $('form').onsubmit=e=>{e.preventDefault();if(results().length)act('place:'+results()[0].id);else if(roomHits(query).length===1&&page==='home'&&filter==='All')act('room:'+roomHits(query)[0].join('-'));else if(query.trim()&&buildingMatches().length)act('building:'+structures.indexOf(buildingMatches()[0]))}
+ attachSearch()
  if($('#filter'))$('#filter').onchange=e=>{filter=e.target.value;overview();cards()}
 }
 function detail(){
@@ -260,6 +252,7 @@ function act(action){
  if(dialog.open)dialog.close()
  switch(a){
  case 'home':case 'saved':case 'settings':
+   if(page==='room'){history.replaceState(null,'',location.pathname+location.search);document.title='Waypoint · UBC Vancouver'}
    page=a;query='';filter='All';overview();choose(places[0]);break
  case 'return':page=origin;break
  case 'clear':if($('#floorPick'))$('#floorPick').value='';query='';$('#query').value='';$('[data-act=clear]').hidden=true;cards();$('#query').focus();return
@@ -267,11 +260,14 @@ function act(action){
    filter=filter===value?'All':value;query='';overview();render();return
  case 'lookup':
    filter='All';$('#filter').value='All';$('#query').value=value;$('#query').oninput({target:$('#query')});return
- case 'room':{
-   const [code,n]=value.split('-')
-   showRoom(code,n)
-   $('#roomInfo').scrollIntoView({block:'center'});return
- }
+ case 'room':
+   history.pushState({room:true},'', '#room/'+value);openRoom(value);return
+ case 'roomBack':
+   if(history.state?.room){history.back();return}
+   history.replaceState(null,'',location.pathname+location.search);page='home';document.title='Waypoint · UBC Vancouver';break
+ case 'roomMap':
+   history.replaceState(null,'',location.pathname+location.search);page='home';document.title='Waypoint · UBC Vancouver';render()
+   focusBuilding(structures.find(b=>b.code===value));$('.atlas').scrollIntoView({block:'center'});return
  case 'building':
    focusBuilding(structures[Number(value)]);$('#query').blur();$('#facilities').scrollIntoView({block:'center'});return
  case 'place':
@@ -333,7 +329,7 @@ document.addEventListener('change',e=>{
  if(speech)silence()
  persist();theme();if(k==='voice'&&prefs.voice)say('Spoken directions are on.')
 })
-render()
+render();syncRoom()
 
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
  navigator.serviceWorker.register('./sw.js').catch(()=>notify('Offline cache unavailable. Keep this page open for directions.'))

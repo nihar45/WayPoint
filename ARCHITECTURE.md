@@ -93,3 +93,9 @@ ICCS and Henry Angus results are grouped by wing and floor. Use "ICCS X150", "IC
 The 315 core footprints are augmented by 31 additional records from the same UBC building dataset. campus.js preserves the Academic and Research classifications by building name. The [2026 Vancouver campus library map](https://services.library.ubc.ca/files/2025/08/UBCLibrary-VancouverCampus-Map-PrintVersion.pdf) identifies seven campus locations. Xwi7xwa is shown at the Longhouse complex. Off-campus branches are excluded. Road and path coverage remains confined to the original area.
 
 Amenity entries carry their own source links. These are static references, with live branch hours available through UBC Library. Missing records do not imply a facility is absent. A building marker identifies the host building and does not pinpoint a fixture. The Guides filter keeps the older landmark instructions accessible without featuring them on launch.
+
+### Search and classroom pages
+
+The query combobox ranks up to eight candidates from the selected directory using normalized exact, prefix, word and substring matches. Up and Down change the active option, Enter selects it, and Escape dismisses the menu. The main list supports arrows, Home and End. The native floor selector accepts digits or B.
+
+A room link such as #room/ANGU-098 renders a separate addressable view with browser history support. The on-device snapshot in dist/spaces.js contains 81 UBC Learning Spaces records gathered from publicly indexed classroom pages on 29 December 2026. Each record retains the original URL, floor, capacity and indexed feature IDs. No room photographs are copied. Source pages may change. Missing features are unknown. The import is a snapshot and does not update automatically. The directory merges these records with department map and booking references, deduplicating building and room pairs. Recheck source pages and bump the service worker cache version when refreshing records.

@@ -2,7 +2,10 @@ const iccs=["001","002","004","005","008","011","014","015","016","021","025","0
 const angus='092 093 094 095 096 098 122A 132 133 232 234 235 237 241 243 254 291 293 295 332 343 345 350 432 434 435 437 451 491 491A 491B 491C 492 492A 492B 492C'.split(' ')
 const classroom='039 098 232 235 237 241 254 332 339 343 345 350 432 434 435 437 491'.split(' ')
 const rooms=[...iccs.map(n=>['ICCS',n]),...[...new Set([...angus,...classroom])].sort().map(n=>['ANGU',n])]
+const teaching=typeof spaces==='undefined'?{}:spaces
+for(const {c,n} of Object.values(teaching))if(!rooms.some(r=>r[0]===c&&r[1]===n))rooms.push([c,n])
 function levels(c,n){
+ if(teaching[c+'-'+n])return teaching[c+'-'+n].f.split(' & ')
  if(c==='ICCS')return [n.replace(/^X/,'')[0]]
  if(n[0]==='0')return ['B1']
  if(classroom.includes(n)&&+n[0]>=3)return [n[0],String(+n[0]+1)]
@@ -10,7 +13,7 @@ function levels(c,n){
 }
 function locationLabel(c,n){
  const f=levels(c,n),x=n.startsWith('X')
- return (c==='ICCS'?'ICICS · '+(x?'X wing':'West wing'):'Sauder · Henry Angus')+' · '+(f.length>1?'Floors ':'Floor ')+f.join(' & ')+(x?' (X'+f[0]+')':'')
+ return (c!=='ANGU'&&c!=='ICCS'?teaching[c+'-'+n].name:c==='ICCS'?'ICICS · '+(x?'X wing':'West wing'):'Sauder · Henry Angus')+' · '+(f.length>1?'Floors ':'Floor ')+f.join(' & ')+(x?' (X'+f[0]+')':'')
 }
 function roomHits(q){
  let s=q.toUpperCase().replace(/[-#,.]/g,' ').replace(/\b(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH)\b/g,w=>String(' FIRST SECOND THIRD FOURTH FIFTH SIXTH SEVENTH EIGHTH'.split(' ').indexOf(w))).replace(/BASEMENT/g,'FLOOR B1').replace(/\b(ICICS|ICCS|ANGU|HA|SAUDER|ROOM)(?=[X0-9])/g,'$1 ').replace(/\bROOMS?\b/g,' ').replace(/\b(\d)(?:ST|ND|RD|TH)?\s*(?:FLOOR|LEVEL|FL)\b/g,'FLOOR $1').replace(/\bB1\b(?!.*FLOOR)/g,'B1')
@@ -21,13 +24,15 @@ function roomHits(q){
  if(!floor&&!terms.length)return []
  const hits=rooms.filter(([c,n])=>{
   const x=n.startsWith('X')
+  const rec=teaching[c+'-'+n]
+  const id=(c+n).toUpperCase()
   if(floor&&(!levels(c,n).includes(floor.replace(/^X/,''))||floor.startsWith('X')&&!x))return false
   return terms.every(t=>{
    if(['ICCS','ICICS','CS'].includes(t))return c==='ICCS'
    if(['HA','ANGU','SAUDER','HENRY','ANGUS'].includes(t))return c==='ANGU'
    if(t==='WEST')return c==='ICCS'&&!x
    if(t==='X')return x
-   return n.startsWith(t)||(!x&&/^\d{2}$/.test(t)&&n==='0'+t)
+   return c===t||id.startsWith(t)||rec?.name.toUpperCase().split(' ').some(w=>w.startsWith(t))||n.startsWith(t)||(!x&&/^\d{2}$/.test(t)&&n==='0'+t)
   })
  })
  return hits.sort(([a,n],[b,m])=>levels(a,n)[0].replace('B1','-1')-levels(b,m)[0].replace('B1','-1')||a.localeCompare(b)||n.localeCompare(m))
@@ -43,7 +48,7 @@ function directory(matches){
   const title=locationLabel(c,n)
   const head=title===prev?'':'<h4>'+title+'</h4>'
   prev=title
-  return head+'<div class="roomRow">'+button('room:'+c+'-'+n,(c==='ANGU'?'HA ':'ICCS ')+n+icon('right'),'jump')+'<small>'+roomLinks(c,n)+'</small></div>'
+  return head+'<div class="roomRow">'+button('room:'+c+'-'+n,(c==='ANGU'?'HA ':c+' ')+n+icon('right'),'jump')+'</div>'
  }).join('')+'</div>'
 }
 function roomLink(code,n){

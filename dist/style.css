@@ -276,3 +276,22 @@ h2,.panel>h2{font:normal 1.85rem/1.12 Georgia,serif;letter-spacing:-.04em}
 #facilities a{color:var(--accent);font-size:.9rem}
 #facilities p{margin:10px 0}
 #facilities small{margin-top:6px}
+.hero{position:relative;overflow:visible;z-index:4}
+.hero form{position:relative}
+#matches{position:absolute;top:calc(100% + 7px);left:0;right:0;max-height:min(42vh,380px);overflow:auto;overscroll-behavior:contain;background:var(--card);color:var(--ink);border-radius:19px;padding:6px;box-shadow:0 12px 36px #10293833;border:1px solid var(--line)}
+#matches [role=option]{padding:10px 14px;border-radius:14px;cursor:pointer}
+#matches [role=option]:hover{background:var(--tint)}
+#matches [aria-selected=true]{background:var(--primary);color:var(--on)}
+#matches [aria-selected=true] small{color:inherit}
+.roomRow .jump{width:100%;padding:10px}
+.roomPage{max-width:750px;margin:auto}
+.roomPage article{margin:16px 0 28px;background:var(--tint);padding:clamp(20px,4vw,36px);border-radius:25px}
+.roomPage article h1{font-size:clamp(2.2rem,7vw,4rem)}
+.roomPage p{margin:8px 0}
+.roomPage .seats{font:1.5rem Georgia}
+.roomPage .primary{margin-top:15px;width:auto;padding-inline:22px}
+.roomPage section{padding:20px 0;border-top:1px solid var(--line);line-height:1.7}
+.roomPage section h2{margin-bottom:14px}
+.roomPage a{color:var(--accent)}
+.roomPage ul{padding-left:20px}
+@media(max-width:800px){.hero{z-index:1}nav{z-index:6}#matches{max-height:34dvh}}

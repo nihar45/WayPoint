@@ -93,13 +93,13 @@ function paint(){
  const line=(points,dz=0,dx=0,dy=0)=>{
   points.forEach(([x,y],i)=>{const [u,v]=project(x+dx,y+dy,dz);if(i)ctx.lineTo(u,v);else ctx.moveTo(u,v)})
  }
- ctx.fillStyle=dark?'#293e3b':'#d7dfcb';ctx.fillRect(0,0,W,H)
+ ctx.fillStyle=dark?'#142837':'#dae8dd';ctx.fillRect(0,0,W,H)
  ctx.lineJoin=ctx.lineCap='round'
  streets.forEach((lines,i)=>{
   ctx.beginPath()
   for(const [x,y,r,pts] of lines)if(within(x,y,r))line(pts)
   ctx.lineWidth=Math.max(i?4:1.25,(i?10:3.3)*k)
-  ctx.strokeStyle=dark?(i?'#657374':'#455c57'):(i?'#fffdf5':'#f1efdf')
+  ctx.strokeStyle=dark?(i?'#8397a7':'#476575'):(i?'#ffffff':'#fffdf4')
   ctx.stroke()
  })
  const visible=structures.filter(b=>within(b.x,b.y,b.r)).sort((a,b)=>project(a.x,a.y)[1]-project(b.x,b.y)[1])
@@ -119,13 +119,13 @@ function paint(){
     for(let i=1;i<ring.length;i++){
      const a=roof[i-1],d=roof[i],dy=h*k*.73
      ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...d);ctx.lineTo(d[0],d[1]+dy);ctx.lineTo(a[0],a[1]+dy);ctx.closePath()
-     ctx.fillStyle=active?'#9c4b31':poi?'#4f6765':dark?'#425353':(d[1]-a[1])*(d[0]-a[0])>0?'#b3a997':'#c4bcad'
+     ctx.fillStyle=active?'#9c4b31':poi?'#4f6765':dark?'#425353':(d[1]-a[1])*(d[0]-a[0])>0?'#7892a6':'#90a8ba'
      ctx.fill()
     }
    }
    ctx.beginPath();line(ring,h);ctx.closePath()
-   ctx.fillStyle=active?'#cb714c':poi?'#64837d':dark?'#778681':'#f9f5e9'
-   ctx.fill();ctx.strokeStyle=active?'#813d2b':dark?'#a5b5a2':'#adab99';ctx.lineWidth=.65;ctx.stroke()
+   ctx.fillStyle=active?'#e47239':poi?'#287469':dark?'#45607b':'#b4cdde'
+   ctx.fill();ctx.strokeStyle=active?'#813d2b':dark?'#a5b5a2':'#577b91';ctx.lineWidth=.65;ctx.stroke()
    hits.push({b,roof})
   }
   if(active||poi||b.code&&b.r*k>22)labels.push({b,active,poi,pos:project(b.x,b.y,h)})
@@ -150,13 +150,13 @@ function paint(){
   if(used.some(a=>Math.abs(a.x-x)<(w+a.w)/2+5&&Math.abs(a.y-y)<(h+a.h)/2+6))return
   used.push({x,y,w,h,b})
   if(big){
-   ctx.fillStyle=ctx.strokeStyle=active?'#883c27':'#213f43'
+   ctx.fillStyle=ctx.strokeStyle=active?'#883512':'#104c48'
    ctx.beginPath();ctx.moveTo(anchorX,anchorY);ctx.lineTo(x,y);ctx.lineWidth=1.6;ctx.stroke()
    ctx.beginPath();ctx.arc(anchorX,anchorY,3,0,2*Math.PI);ctx.fill()
    ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,h/2);ctx.fill()
    ctx.fillStyle='#fffdf4'
-  }else ctx.fillStyle=dark?'#fff':'#53605c'
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y)
+  }else ctx.fillStyle=dark?'#fff':'#132f45'
+  ctx.textAlign='center';ctx.textBaseline='middle';if(!big){ctx.lineWidth=3;ctx.strokeStyle=dark?'#102638':'#f8fbff';ctx.strokeText(label,x,y)}ctx.fillText(label,x,y)
  })
  if(campus.fix){
   const f=campus.fix,[x,y]=project(f.x,f.y)
