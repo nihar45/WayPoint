@@ -268,3 +268,11 @@ h2,.panel>h2{font:normal 1.85rem/1.12 Georgia,serif;letter-spacing:-.04em}
 .roomRow a,#roomInfo a{color:var(--accent)}
 #roomInfo{line-height:1.8}
 @media(max-width:420px){.roomRow{display:block}.roomRow small{text-align:left;padding-left:6px}}
+.campusList{max-height:440px;overflow:auto;scrollbar-width:thin}
+.campusList button{border-radius:0;border-bottom:1px solid var(--line);padding:15px 6px}
+.campusList span{overflow-wrap:anywhere;min-width:0}
+.scopes button[aria-pressed=true]{background:var(--primary);color:var(--on)}
+#facilities:not(:empty){padding:14px 0;border-top:1px solid var(--line);font-size:.95rem}
+#facilities a{color:var(--accent);font-size:.9rem}
+#facilities p{margin:10px 0}
+#facilities small{margin-top:6px}

@@ -12,12 +12,12 @@ const structures=terrain.buildings.map(([code,name,address,height,rings])=>{
 })
 const streets=[terrain.walks,terrain.roads].map(lines=>lines.map(line=>[...bounds(line),line]))
 const building=id=>structures.find(b=>b.code===({loft:'NEST',office:'MBOL'})[id]) || structures.find(b=>b.code==='IRC')
-const pins=['lab','loft','office'].map(id=>({id,b:building(id)}))
+
 const camera={x:-65,y:-140,angle:0,zoom:1,tilt:true}
 const campus={selected:null,canvas:null,frame:0,observer:null,watch:null,fix:null,follow:false,message:'',stamp:0}
 function setCenter(x,y){
- camera.x=clamp(x,-1150,1000)
- camera.y=clamp(y,-950,1200)
+ camera.x=clamp(x,-3000,3500)
+ camera.y=clamp(y,-1800,3500)
 }
 function focusBuilding(b){
  if($('#roomInfo'))$('#roomInfo').textContent=''
@@ -27,7 +27,7 @@ function focusBuilding(b){
  updateMap()
 }
 function overview(){
- demo=false
+ 
  if($("#roomInfo"))$("#roomInfo").textContent=""
  campus.follow=false;campus.selected=null
  Object.assign(camera,{x:-65,y:-140,angle:0,zoom:1})
@@ -44,7 +44,7 @@ function locate(){
  if(!window.isSecureContext||!navigator.geolocation){stopLocation('Location requires a supported browser and HTTPS.');return}
  campus.message='Waiting for location permission…'
  const token=++campus.stamp
- campus.follow=true;demo=false
+ campus.follow=true;
  try{
   campus.watch=navigator.geolocation.watchPosition(({coords:c})=>{
    if(token!==campus.stamp)return
@@ -65,6 +65,10 @@ function locate(){
 function updateMap(){
  if(!campus.canvas?.isConnected)return
  const b=campus.selected
+ const panel=$('#facilities')
+ if(panel.lastBuilding!==b){
+  panel.lastBuilding=b;panel.innerHTML=b?facilityDetails(b):''
+ }
  routeControls();$('#mapTitle').textContent=b?b.name:'Vancouver campus'
  $('#mapMeta').textContent=b?b.address:'Select a building to explore'
  $('#mapStatus').textContent=campus.message
@@ -107,7 +111,7 @@ function paint(){
   }
  }
  for(const b of visible){
-  const active=b===campus.selected,poi=pins.find(p=>p.b===b)
+  const active=b===campus.selected,poi=page==='home'&&filter!=='All'&&category(b)
   const h=camera.tilt?b.height:0
   for(const ring of b.rings){
    const roof=ring.map(([x,y])=>project(x,y,h))
@@ -130,7 +134,7 @@ function paint(){
  const used=[]
  labels.sort((a,b)=>(b.active*4+!!b.poi*2)-(a.active*4+!!a.poi*2)||b.b.r-a.b.r).forEach(({b,active,poi,pos:[x,y]})=>{
   const big=active||poi
-  const label=big?({IRC:'Woodward IRC',MBOL:'Mary Bollert',NEST:'AMS Nest'})[b.code]||b.code||'Selected':b.code
+  const label=big?(libraries[b.code]?.split(' · ')[0].split(' Library')[0].slice(0,15))||b.code||'Selected':b.code
   ctx.font=big?'600 12px system-ui':'600 10px system-ui'
   const w=ctx.measureText(label).width+ (big?22:8),h=big?28:16
   const anchorX=x,anchorY=y
@@ -206,14 +210,6 @@ function mountMap(){
   const {hits,used}=campus.view,x=e.offsetX,y=e.offsetY
   const b=used.find(a=>Math.abs(x-a.x)<a.w/2&&Math.abs(y-a.y)<a.h/2)?.b||hits.findLast(a=>inside(x,y,a.roof))?.b
   if(!b)return
-  const pin=pins.find(p=>p.b===b)
-  if(pin&&page==='home'){
-   if(pin.b.code==='IRC'){
-    query='';filter=wood;$('#filter').value=wood;$('#query').value='';$('[data-act=clear]').hidden=true
-    cards();focusBuilding(b);$('.directory').scrollIntoView({block:'nearest'});return
-   }
-   act('place:'+pin.id);return
-  }
   $('#roomInfo').textContent='';campus.selected=b;fitRoute();updateMap()
  }
  el.onwheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoom(Math.exp(-e.deltaY*.01))}}
@@ -223,7 +219,7 @@ function mountMap(){
   if(e.key==='+'||e.key==='=')zoom(1.3)
   if(e.key==='-')zoom(1/1.3)
  }
- $('#sample').onclick=()=>{demo=!demo;fitRoute();updateMap()}
+
  $('#plus').onclick=()=>zoom(1.4)
  $('#minus').onclick=()=>zoom(1/1.4)
  $('#north').onclick=()=>{camera.angle=0;updateMap()}

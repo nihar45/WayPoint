@@ -88,3 +88,8 @@ dist/routes.js uses Dijkstra over shared rounded vertices of the historical path
 
 ### Room search
 ICCS and Henry Angus results are grouped by wing and floor. Use "ICCS X150", "ICCS floor X1", "Sauder 4th floor" or "HA 098". The directory includes 17 verified UBC Learning Spaces room links. Multiple levels on a classroom page are indexed together. Other entries have a labelled UBC site search and a department floor map or booking link. Sauder levels based on numbering alone are flagged as inferred.
+
+## Campus directory
+The 315 core footprints are augmented by 31 additional records from the same UBC building dataset. campus.js preserves the Academic and Research classifications by building name. The [2026 Vancouver campus library map](https://services.library.ubc.ca/files/2025/08/UBCLibrary-VancouverCampus-Map-PrintVersion.pdf) identifies seven campus locations. Xwi7xwa is shown at the Longhouse complex. Off-campus branches are excluded. Road and path coverage remains confined to the original area.
+
+Amenity entries carry their own source links. These are static references, with live branch hours available through UBC Library. Missing records do not imply a facility is absent. A building marker identifies the host building and does not pinpoint a fixture. The Guides filter keeps the older landmark instructions accessible without featuring them on launch.

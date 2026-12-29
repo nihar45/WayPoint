@@ -1,6 +1,6 @@
 # Waypoint
 
-A mobile-first indoor directions app for UBC Vancouver. Choose a destination, select a familiar starting point and follow landmark-based instructions. Directions advance manually. Tap Locate me to opt in to on-device campus tracking. No location history is stored. Search 315 buildings, explore height-based views, or follow one of five indoor guides. Enable Read steps aloud in Settings for spoken guidance.
+A mobile-first indoor directions app for UBC Vancouver. Choose a destination, select a familiar starting point and follow landmark-based instructions. Directions advance manually. Tap Locate me to opt in to on-device campus tracking. No location history is stored. Search 346 buildings, explore height-based views, or follow one of five indoor guides. Enable Read steps aloud in Settings for spoken guidance.
 
 ## Run
 

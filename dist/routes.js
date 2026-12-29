@@ -90,9 +90,9 @@ function pathTo(from,to){
  for(let u=end;u;u=parent.get(u))points.push(u.point)
  return {points:points.reverse(),length:Math.round(dist.get(end))}
 }
-let demo=false,cacheKey='',cachedPath
+let cacheKey='',cachedPath
 function currentPath(){
- const from=campus.fix||(demo?building('loft'):null),to=campus.selected
+ const from=campus.fix,to=campus.selected
  if(!from||!to||from.accuracy>60)return null
  const key=[Math.round(from.x),Math.round(from.y),to.x,to.y].join()
  if(key!==cacheKey){cachedPath=pathTo(from,to);cacheKey=key}
@@ -103,9 +103,7 @@ function routeControls(){
  box.hidden=!b
  if(!b)return
  const p=currentPath()
- $('#sample').hidden=!!campus.fix
- $('#sample').textContent=demo?'Clear preview':'Preview from AMS Nest'
- $('#trailText').textContent=p?(campus.fix?'From near your location':'Preview from AMS Nest')+' · '+p.length+' m on mapped paths. Ends near the building.':campus.fix||demo?'No reliable connection. Check location accuracy or use UBC Wayfinding.':'Use Locate me to draw a path toward this building.'
+ $('#trailText').textContent=p?'From near your location · '+p.length+' m on mapped paths. Ends near the building.':campus.fix?'No reliable path connection.':'Use Locate me for a path preview where available.'
 }
 function drawTrail(ctx,project){
  const p=currentPath()

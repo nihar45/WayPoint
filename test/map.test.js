@@ -63,3 +63,16 @@ test('floor aliases, levels shared by lecture halls and wing labels',()=>{
  assert.match(ctx.links('ICCS','X150'),/level1.pdf/)
  assert.match(ctx.loc('ICCS','X150'),/X wing/)
 })
+test('campus categories, amenities and aliases',()=>{
+ const ctx={}
+ vm.runInNewContext(['terrain','campus','map'].map(f=>fs.readFileSync('dist/'+f+'.js','utf8')).join('\n')+`
+ let page='home',query='',filter='All'
+ this.find=(f,q='')=>{filter=f;query=q;return campusList().map(b=>b.code)}`,ctx)
+ assert.equal(ctx.find('Libraries').length,7)
+ assert.equal(ctx.find('Academic').length,91)
+ assert.equal(ctx.find('Research').length,27)
+ assert.ok(ctx.find('All','ping pong').includes('CEME'))
+ assert.ok(ctx.find('All','pool table').includes('MCML'))
+ assert.ok(ctx.find('Water').includes('WLIB'))
+ assert.ok(ctx.find('Washrooms','icics').includes('ICCS'))
+})
