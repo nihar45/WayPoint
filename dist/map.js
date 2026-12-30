@@ -85,6 +85,7 @@ function paint(){
  if(!el?.isConnected)return
  const ctx=el.getContext('2d'),W=el.clientWidth,H=el.clientHeight,dpr=Math.min(devicePixelRatio,2)
  el.width=W*dpr;el.height=H*dpr;ctx.scale(dpr,dpr)
+ const strong=document.documentElement.dataset.contrast==='true'
  const dark=document.documentElement.dataset.theme==='dark'
  const C=Math.cos(camera.angle),S=Math.sin(camera.angle),tilt=camera.tilt?.68:1
  const k=camera.zoom*Math.min(W/890,H/690)*(camera.tilt?1:.78)
@@ -93,7 +94,7 @@ function paint(){
  const line=(points,dz=0,dx=0,dy=0)=>{
   points.forEach(([x,y],i)=>{const [u,v]=project(x+dx,y+dy,dz);if(i)ctx.lineTo(u,v);else ctx.moveTo(u,v)})
  }
- ctx.fillStyle=dark?'#142837':'#dae8dd';ctx.fillRect(0,0,W,H)
+ ctx.fillStyle=dark?(strong?'#040c15':'#101f2b'):(strong?'#fffef7':'#e7ecdf');ctx.fillRect(0,0,W,H)
  ctx.lineJoin=ctx.lineCap='round'
  streets.forEach((lines,i)=>{
   ctx.beginPath()
@@ -119,13 +120,13 @@ function paint(){
     for(let i=1;i<ring.length;i++){
      const a=roof[i-1],d=roof[i],dy=h*k*.73
      ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...d);ctx.lineTo(d[0],d[1]+dy);ctx.lineTo(a[0],a[1]+dy);ctx.closePath()
-     ctx.fillStyle=active?'#9c4b31':poi?'#4f6765':dark?'#425353':(d[1]-a[1])*(d[0]-a[0])>0?'#7892a6':'#90a8ba'
+     ctx.fillStyle=active?'#87371e':poi?'#085248':dark?'#51738b':(d[1]-a[1])*(d[0]-a[0])>0?'#21374d':'#314b63'
      ctx.fill()
     }
    }
    ctx.beginPath();line(ring,h);ctx.closePath()
-   ctx.fillStyle=active?'#e47239':poi?'#287469':dark?'#45607b':'#b4cdde'
-   ctx.fill();ctx.strokeStyle=active?'#813d2b':dark?'#a5b5a2':'#577b91';ctx.lineWidth=.65;ctx.stroke()
+   ctx.fillStyle=active?(dark?'#ffbd72':'#bf5023'):poi?(dark?'#61c5ac':'#087362'):dark?(strong?'#d5e4ef':'#93aec3'):(strong?'#243952':'#506985')
+   ctx.fill();ctx.strokeStyle=active?'#813d2b':dark?'#dae9f3':'#1c344e';ctx.lineWidth=strong?1.6:.95;ctx.stroke()
    hits.push({b,roof})
   }
   if(active||poi||b.code&&b.r*k>22)labels.push({b,active,poi,pos:project(b.x,b.y,h)})
@@ -134,8 +135,9 @@ function paint(){
  const used=[]
  labels.sort((a,b)=>(b.active*4+!!b.poi*2)-(a.active*4+!!a.poi*2)||b.b.r-a.b.r).forEach(({b,active,poi,pos:[x,y]})=>{
   const big=active||poi
-  const label=big?(libraries[b.code]?.split(' · ')[0].split(' Library')[0].slice(0,15))||b.code||'Selected':b.code
-  ctx.font=big?'600 12px system-ui':'600 10px system-ui'
+  const diningLabel=filter==='Food'&&poi?({NEST:'Nest cafés',QLCN:'Tim Hortons',FSC:'Tim Hortons',DLAM:'Tim Hortons',KAIS:'Starbucks'}[b.code]||foodNames(b)[0]):''
+  const label=diningLabel||(big?(libraries[b.code]?.split(' · ')[0].split(' Library')[0].slice(0,15))||b.code||'Selected':b.code)
+  ctx.font=big?'600 12px system-ui':'600 11px system-ui'
   const w=ctx.measureText(label).width+ (big?22:8),h=big?28:16
   const anchorX=x,anchorY=y
   if(big)y-=13
@@ -156,7 +158,7 @@ function paint(){
    ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,h/2);ctx.fill()
    ctx.fillStyle='#fffdf4'
   }else ctx.fillStyle=dark?'#fff':'#132f45'
-  ctx.textAlign='center';ctx.textBaseline='middle';if(!big){ctx.lineWidth=3;ctx.strokeStyle=dark?'#102638':'#f8fbff';ctx.strokeText(label,x,y)}ctx.fillText(label,x,y)
+  ctx.textAlign='center';ctx.textBaseline='middle';if(!big){ctx.lineWidth=4;ctx.strokeStyle=dark?'#102638':'#f8fbff';ctx.strokeText(label,x,y)}ctx.fillText(label,x,y)
  })
  if(campus.fix){
   const f=campus.fix,[x,y]=project(f.x,f.y)

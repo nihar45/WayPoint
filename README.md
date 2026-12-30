@@ -9,3 +9,11 @@ Serve the dist folder with Python 3 using `python -m http.server 8080 --director
 Use Node 20+ to run `node --test`. See [architecture and research](ARCHITECTURE.md) for data provenance, design decisions, validation and constraints.
 
 Independent project. Published UBC directions may change. Confirm local signs, access restrictions and elevator availability on arrival.
+
+## Website and home screen app
+
+Open Settings → Install Waypoint on HTTPS. The standalone web app and website share the same code. Installation, speech, storage and offline support depend on the browser. On iOS use Safari → Share → Add to Home Screen.
+
+Browse rooms searches across the directory. Food highlights nine outlets in eight buildings. Check the linked UBC Food Services and AMS pages for current hours. Library, Sauder and classroom links lead to the relevant provider for eligibility and availability.
+
+On first use, agree to the notice to continue. Optional usage counts stay in that browser. Settings → Privacy and data shows the totals and turning counts off deletes them. Outdoor speech describes the approximate path and initial heading. Only the five prepared indoor guides offer step-by-step directions.

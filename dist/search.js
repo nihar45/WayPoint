@@ -13,7 +13,7 @@ function suggestions(){
  const rows=page==='home'&&filter==='All'?roomHits(query):[]
  return rankMatches(query,[
  ...results().map(p=>({act:'place:'+p.id,label:p.title,hint:p.building+' · '+p.room,keys:[p.title,p.room]})),
- ...buildingMatches().map(b=>({act:'building:'+structures.indexOf(b),label:b.name,hint:b.code+' · '+b.address,keys:[b.code,b.name,b.address]})),
+ ...buildingMatches().map(b=>({act:'building:'+structures.indexOf(b),label:foodNames(b).join(' · ')||b.name,hint:b.code+' · '+(foodNames(b).length?b.name:b.address),keys:[b.code,b.name,b.address,...foodNames(b)]})),
  ...rows.map(([c,n])=>({act:'room:'+c+'-'+n,label:c+' '+n,hint:locationLabel(c,n),keys:[c+' '+n,n,c==='ANGU'?'HA '+n:'']}))
  ]).slice(0,8)
 }
@@ -67,13 +67,18 @@ document.addEventListener('keydown',e=>{
   items[e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus()
  }
 })
+function bookingInfo(c,d){
+ if(c==='ANGU')return '<section><h2>Room booking</h2><p>Check eligibility and availability for this room with Sauder.</p><a href="https://booking.sauder.ubc.ca/" target="_blank" rel="noopener">Sauder room bookings ↗</a></section>'
+ if(!d)return ''
+ return '<section><h2>Group booking</h2><p>Authorized representatives of eligible student groups can request teaching space. Confirm room availability with UBC.</p><a href="https://students.ubc.ca/campus-life/organizing-campus-events/booking-general-teaching-space-campus/" target="_blank" rel="noopener">UBC booking steps & eligibility ↗</a></section>'
+}
 function openRoom(id){
  const pair=rooms.find(([c,n])=>c+'-'+n===id)
  if(!pair)return
  const [c,n]=pair,d=spaces[id],b=structures.find(x=>x.code===c)
  const title=c+' '+n
  document.title=title+' · Waypoint'
- page='room'
+ page='room';countUse('rooms')
  if(campus.canvas){campus.observer?.disconnect();campus.canvas=null;stopLocation()}
  navigation();theme()
  const features=d?d.features.map(i=>facilitiesIndex[i]):[]
@@ -89,6 +94,7 @@ function openRoom(id){
  ${d?group('Room setup',features.filter(x=>!access(x)&&!av(x)))+group('Accessibility',features.filter(access))+group('Technology',features.filter(av))+
  '<small>UBC Learning Spaces snapshot · 29 Dec 2026. Equipment availability may change.</small><p><a href="'+d.url+'" target="_blank" rel="noopener">Original listing and photos ↗</a></p>':
  '<section><h2>Room information</h2><p>'+ (c==='ANGU'?'Floor inferred from room number. ':'')+'No verified Learning Spaces listing for this room. Capacity, equipment and accessibility are unknown.</p>'+roomLinks(c,n)+'</section>'}
+ ${bookingInfo(c,d)}
  <section><h2>Building amenities</h2>${facilityDetails(b)}</section></div>`
  $('main').focus({preventScroll:true});window.scrollTo(0,0)
 }

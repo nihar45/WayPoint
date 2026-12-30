@@ -14,7 +14,28 @@ const amenities={
  MCML:[['Games','The Pod · Room 66. Pool table and board games. Regular academic-year hours Tue–Fri, 11 am–5 pm. Check for closures.','https://lfsus.landfood.ubc.ca/the-pod']],
  CEME:[['Games','Club Mech · Room 2207. Table tennis, foosball and video games for Mechanical Engineering students. Hours not published.','https://clubmech.sites.olt.ubc.ca/about/']]
 }
-const modes=['All','Academic','Libraries','Washrooms','Water','Games','Research','Guides']
+const dining=[
+ ['NEST','Blue Chip Cafe','Coffee & cookies','blue-chip-cafe'],
+ ['NEST','Grand Noodle Emporium','Noodles & rice','grand-noodle-emporium'],
+ ['KAIS','Starbucks Kaiser','Coffee & snacks','starbucks-kaiser'],
+ ['FSC','Tim Hortons Forestry','Coffee & breakfast','tim-hortons-forestry'],
+ ['DLAM','Tim Hortons David Lam','Coffee & breakfast','tim-hortons-david-lam'],
+ ['QLCN','Tim Hortons Orca House','Coffee & breakfast','tim-hortons-orca-house'],
+ ['TPR1','Feast','Dining hall','feast'],
+ ['ORCH','Open Kitchen','Dining hall','open-kitchen'],
+ ['VNR03','Gather','Dining hall','gather']
+]
+for(const [code,name,kind,slug] of dining){
+ const root=code==='NEST'?'https://www.ams.ubc.ca/business/':'https://food.ubc.ca/places/'
+ ;(amenities[code]??=[]).push(['Food',name+' · '+kind,root+slug+'/'])
+}
+function foodNames(b){
+ const candidates=dining.filter(r=>r[0]===b.code)
+ const terms=query.toLowerCase().trim().split(/\s+/).filter(t=>t.length>1)
+ const matches=candidates.filter(([,name,kind])=>terms.some(t=>plain(name+' '+kind).includes(plain(t))))
+ return (matches.length?matches:filter==='Food'||terms.some(t=>['food','lunch','restaurant','cafe','eat'].includes(t))?candidates:[]).map(r=>r[1])
+}
+const modes=['All','Academic','Libraries','Washrooms','Water','Food','Games','Research','Guides']
 function category(b){
  const c=b.code
  return filter==='All'||filter===campusUses.get(b.name)||filter==='Libraries'&&!!libraries[c]||amenities[c]?.some(r=>r[0]===filter)
@@ -26,23 +47,25 @@ function campusList(){
  return structures.filter(b=>{
   if(!category(b))return false
   const a=amenities[b.code]||[]
-  const label=[b.name,b.address,b.code,libraries[b.code]||'',b.code==='ANGU'?'sauder HA':'',libraries[b.code]?'libraries library':'',b.code==='FNLH'?'xwi7xwa':'',a.flatMap(([k,v])=>[k,v,k==='Water'?'fountain refill':'']).join(' ')].join(' ')
+  const label=[b.name,b.address,b.code,libraries[b.code]||'',b.code==='ANGU'?'sauder HA':'',libraries[b.code]?'libraries library':'',b.code==='FNLH'?'xwi7xwa':'',a.flatMap(([k,v])=>[k,v,k==='Water'?'fountain refill':k==='Food'?'restaurant lunch eat dining '+(v.includes('Coffee')?'cafe':''):'']).join(' ')].join(' ')
   return terms.every(t=>plain(label).includes(t))
  }).sort((a,b)=>Number(plain(b.code)===terms[0])-Number(plain(a.code)===terms[0])||a.name.localeCompare(b.name))
 }
 function facilityDetails(b){
  const c=b.code,l=libraries[c],items=amenities[c]||[]
  const link=(u,t)=>'<a target="_blank" rel="noopener" href="'+u+'">'+t+' ↗</a>'
- return (l?'<strong>'+l+'</strong>'+link(libHours,'Library hours by date')+'<small>Hours vary by day, exam period and holiday.</small>':'')+items.map(([k,v,u])=>'<p><b>'+k+'</b> · '+v+' '+link(u,'Source')+'</p>').join('')+
+ const study={IBLC:'https://libcal.library.ubc.ca/spaces',KLIB:'https://libcal.library.ubc.ca/reserve/koerner_group_study'}
+ return (study[c]?'<p>'+link(study[c],'Book a group study room')+'</p>':'')+(l?'<strong>'+l+'</strong>'+link(libHours,'Library hours by date')+'<small>Hours vary by day, exam period and holiday.</small>':'')+items.map(([k,v,u])=>'<p><b>'+k+'</b> · '+v+' '+link(u,k==='Food'?'Hours & details':'Source')+'</p>').join('')+
  (c==='ICCS'?'<p>'+link('https://orca.ubc.ca/about/rooms/iccs-008/','ORCA building hours')+' · 7:30 am–7:30 pm daily. Confirm holiday access.</p>':'')+
  (['ANGU','ICCS'].includes(c)?'<p>Drinking fountain location unverified.</p>':'')+
- (items.some(([k])=>k!=='Games')?'<small>No separate amenity hours published. Check building access.</small>':'')+
+ (items.some(([k])=>k==='Water'||k==='Washrooms')?'<small>No separate amenity hours published. Check building access.</small>':'')+
  (!items.length?'<small>No verified amenity details for this building.</small>':'')
 }
 function campusDirectory(list){
  return '<h3>'+list.length+' mapped buildings</h3><div class="campusList">'+list.map(b=>{
  const a=(amenities[b.code]||[]).filter(([k])=>filter===k)
- const title=filter==='Libraries'?libraries[b.code].split(' · ')[0]:b.name
- return button('building:'+structures.indexOf(b),'<span>'+esc(title)+'<small>'+esc([b.code,filter==='Libraries'?b.name:b.address].filter(Boolean).join(' · '))+'</small>'+(a.length?'<small>'+esc(a[0][1])+'</small>':'')+'</span>'+icon('pin'),'jump')
+ const food=foodNames(b).join(' · ')
+ const title=food|| (filter==='Libraries'?libraries[b.code].split(' · ')[0]:b.name)
+ return button('building:'+structures.indexOf(b),'<span>'+esc(title)+'<small>'+esc([b.code,food||filter==='Libraries'?b.name:b.address].filter(Boolean).join(' · '))+'</small>'+(a.length&&!food?'<small>'+esc(a[0][1])+'</small>':'')+'</span>'+icon('pin'),'jump')
  }).join('')+'</div>'
 }

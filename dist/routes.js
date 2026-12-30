@@ -16,12 +16,13 @@ function locationLabel(c,n){
  return (c!=='ANGU'&&c!=='ICCS'?teaching[c+'-'+n].name:c==='ICCS'?'ICICS · '+(x?'X wing':'West wing'):'Sauder · Henry Angus')+' · '+(f.length>1?'Floors ':'Floor ')+f.join(' & ')+(x?' (X'+f[0]+')':'')
 }
 function roomHits(q){
- let s=q.toUpperCase().replace(/[-#,.]/g,' ').replace(/\b(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH)\b/g,w=>String(' FIRST SECOND THIRD FOURTH FIFTH SIXTH SEVENTH EIGHTH'.split(' ').indexOf(w))).replace(/BASEMENT/g,'FLOOR B1').replace(/\b(ICICS|ICCS|ANGU|HA|SAUDER|ROOM)(?=[X0-9])/g,'$1 ').replace(/\bROOMS?\b/g,' ').replace(/\b(\d)(?:ST|ND|RD|TH)?\s*(?:FLOOR|LEVEL|FL)\b/g,'FLOOR $1').replace(/\bB1\b(?!.*FLOOR)/g,'B1')
+ const all=/^all rooms$/i.test(q.trim())
+ let s=(all?'':q).toUpperCase().replace(/[-#,.]/g,' ').replace(/\b(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH)\b/g,w=>String(' FIRST SECOND THIRD FOURTH FIFTH SIXTH SEVENTH EIGHTH'.split(' ').indexOf(w))).replace(/BASEMENT/g,'FLOOR B1').replace(/\b(ICICS|ICCS|ANGU|HA|SAUDER|ROOM)(?=[X0-9])/g,'$1 ').replace(/\bROOMS?\b/g,' ').replace(/\b(\d)(?:ST|ND|RD|TH)?\s*(?:FLOOR|LEVEL|FL)\b/g,'FLOOR $1').replace(/\bB1\b(?!.*FLOOR)/g,'B1')
  let floor=''
  s=s.replace(/\b(?:FLOOR|LEVEL|FL)\s*(X?[0-8]|B1)\b/g,(_,f)=>{floor=f;return ' '})
  if(/\bB1\b/.test(s)){floor='B1';s=s.replace(/\bB1\b/,'')}
  const terms=s.replace(/\bWING\b/g,' ').trim().split(/\s+/).filter(Boolean)
- if(!floor&&!terms.length)return []
+ if(!all&&!floor&&!terms.length)return []
  const hits=rooms.filter(([c,n])=>{
   const x=n.startsWith('X')
   const rec=teaching[c+'-'+n]
@@ -40,6 +41,7 @@ function roomHits(q){
 function roomLinks(c,n){
  const direct=c==='ANGU'&&classroom.includes(n)
  const link=(url,label)=>'<a target="_blank" rel="noopener" href="'+url+'">'+label+' ↗</a>'
+ if(c==='ANGU'&&!direct)return link('https://learningspaces.ubc.ca/?s='+encodeURIComponent(c+' '+n),'Search UBC Learning Spaces')
  return (direct?link(roomLink(c,n),'UBC Learning Spaces · '+n):link('https://learningspaces.ubc.ca/?s='+encodeURIComponent(c+' '+n),'Search UBC Learning Spaces')+' · '+link(roomLink(c,n),c==='ICCS'?'Floor plan':'Sauder bookings'))
 }
 function directory(matches){
@@ -106,9 +108,32 @@ function currentPath(){
 function routeControls(){
  const b=campus.selected,box=$('#trail')
  box.hidden=!b
+ if(lastSpoken&&lastSpoken!==b){silence();lastSpoken=null}
  if(!b)return
  const p=currentPath()
- $('#trailText').textContent=p?'From near your location · '+p.length+' m on mapped paths. Ends near the building.':campus.fix?'No reliable path connection.':'Use Locate me for a path preview where available.'
+ const read=$('#readTrail')
+ if(read){
+  read.hidden=!speech
+  read.disabled=!p
+  if(!p&&lastSpoken){silence();lastSpoken=null}
+  if(p&&lastSpoken!==b){
+   lastSpoken=b
+   countUse('paths')
+   if(prefs.voice)say(pathSummary(b,p))
+  }
+ }
+ $('#trailText').textContent=p?pathSummary(b,p):campus.fix?'No reliable path connection.':'Use Locate me for a path preview where available.'
+}
+let lastSpoken=null
+function pathSummary(b,p){
+ let heading=''
+ const [x,y]=p.points[0]
+ const next=p.points.find(([a,d])=>Math.hypot(a-x,d-y)>=12)
+ if(next){
+  const angle=Math.atan2(next[0]-x,y-next[1])
+  heading=' The mapped path starts toward the '+['north','northeast','east','southeast','south','southwest','west','northwest'][(Math.round(angle*4/Math.PI)+8)%8]+'.'
+ }
+ return b.name+'. About '+p.length+' metres on mapped paths.'+heading+' Ends near the building. Check signs for entrances and step-free access.'
 }
 function drawTrail(ctx,project){
  const p=currentPath()
@@ -116,9 +141,9 @@ function drawTrail(ctx,project){
  ctx.beginPath()
  p.points.forEach(([x,y],i)=>i?ctx.lineTo(...project(x,y)):ctx.moveTo(...project(x,y)))
  ctx.lineWidth=7;ctx.strokeStyle='white';ctx.stroke()
- ctx.lineWidth=4;ctx.strokeStyle='#225aa1';ctx.stroke()
+ ctx.lineWidth=4;ctx.strokeStyle='#184ec1';ctx.stroke()
  for(const point of [p.points[0],p.points.at(-1)]){
-  ctx.beginPath();ctx.arc(...project(...point),5,0,2*Math.PI);ctx.fillStyle='#225aa1';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke()
+  ctx.beginPath();ctx.arc(...project(...point),5,0,2*Math.PI);ctx.fillStyle='#184ec1';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke()
  }
 }
 function fitRoute(){

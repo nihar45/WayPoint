@@ -99,3 +99,11 @@ Amenity entries carry their own source links. These are static references, with 
 The query combobox ranks up to eight candidates from the selected directory using normalized exact, prefix, word and substring matches. Up and Down change the active option, Enter selects it, and Escape dismisses the menu. The main list supports arrows, Home and End. The native floor selector accepts digits or B.
 
 A room link such as #room/ANGU-098 renders a separate addressable view with browser history support. The on-device snapshot in dist/spaces.js contains 81 UBC Learning Spaces records gathered from publicly indexed classroom pages on 29 December 2026. Each record retains the original URL, floor, capacity and indexed feature IDs. No room photographs are copied. Source pages may change. Missing features are unknown. The import is a snapshot and does not update automatically. The directory merges these records with department map and booking references, deduplicating building and room pairs. Recheck source pages and bump the service worker cache version when refreshing records.
+
+## Installation, consent and navigation
+
+The manifest uses relative URLs and standalone display. The service worker caches the shell, map, recordings and icons. External booking and dining sites require a connection.
+
+Existing profiles skip onboarding. New profiles store acknowledgement under waypoint.terms.v1. The optional waypoint.counts.v1 object holds numeric totals only for browser and app launches, food filter selections, room views, path previews and guide starts. No collection server or visitor ID is used. Clearing storage, switching browser profiles or installing into isolated storage may start a new profile.
+
+The map uses a distinct selection pin and text labels in addition to colour. A route preview derives the initial compass direction from the first mapped point at least 12 metres from the start. Speech runs once per destination on a continuous fix, with manual repeat and stop. Dynamic text requires device speech. Recorded prompts cover the prepared indoor instructions. Location never advances a step or verifies accessibility.

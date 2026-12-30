@@ -295,3 +295,16 @@ h2,.panel>h2{font:normal 1.85rem/1.12 Georgia,serif;letter-spacing:-.04em}
 .roomPage a{color:var(--accent)}
 .roomPage ul{padding-left:20px}
 @media(max-width:800px){.hero{z-index:1}nav{z-index:6}#matches{max-height:34dvh}}
+
+.voiceBar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.voiceBar button{background:var(--tint);color:var(--ink);border-radius:99px;min-height:44px;padding:8px 14px;font-size:.9rem}
+.voiceBar [aria-pressed=true]{background:var(--primary);color:var(--on)}
+dialog .choice{display:flex;align-items:flex-start;gap:12px;color:var(--ink);line-height:1.4;cursor:pointer}
+.choice input[type=checkbox]{appearance:auto;flex:0 0 22px;width:22px;height:22px;margin:0;accent-color:var(--primary)}
+.choice input::before,.choice input::after{display:none}
+dialog{max-height:90dvh;overscroll-behavior:contain}
+dialog summary{cursor:pointer;color:var(--accent)}
+#accept:disabled{opacity:.55}
+#totals{line-height:1.65}
+#trailText{font-size:1rem;color:var(--ink)}
+.browse button,#floorPick{min-height:44px}

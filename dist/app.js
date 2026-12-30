@@ -24,9 +24,9 @@ const key='waypoint.local.v1'
 let data=restore(null),volatile=false
 try{data=restore(localStorage.getItem(key))}catch{volatile=true}
 let prefs=data.prefs, page='home', current=places[0],mode=prefs.mode,start=0,index=0,query='', filter='All',trip=null,timer
-const speech=typeof Audio!=='undefined'
 const synth='speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
 
+const speech=typeof Audio!=='undefined'||synth
 const scheme=matchMedia('(prefers-color-scheme:dark)')
 const dialog=$('dialog')
 function notify(msg){
@@ -94,7 +94,7 @@ function mapPanel(){
  <div class="caption"><div><strong id="mapTitle"></strong><small id="mapMeta"></small></div>
  <div class="row"><button id="resetMap">Overview</button>
  <button id="track">${icon('go')}<span>Locate me</span></button></div></div>
- <div id="facilities"></div><div id="roomInfo"></div><div id="trail" hidden><small id="trailText"></small><small>2016 path data · Entrances, crossings and step-free access unverified. <a href="https://maps.ubc.ca/" target="_blank" rel="noopener">UBC Wayfinding ↗</a></small></div><small id="mapStatus" role="status"></small>
+ <div id="facilities"></div><div id="roomInfo"></div><div id="trail" hidden><small id="trailText"></small>${speech?'<div class="voiceBar"><button id="readTrail" data-act="readTrail">Read path</button>'+voiceButtons()+'</div>':''}<small>2016 path data · Entrances, crossings and step-free access unverified. <a href="https://maps.ubc.ca/" target="_blank" rel="noopener">UBC Wayfinding ↗</a></small></div><small id="mapStatus" role="status"></small>
  <details class="credit"><summary>Map data & location</summary>Approximate building outlines and heights from <a href="https://github.com/UBCGeodata/ubc-geospatial-opendata" target="_blank" rel="noopener">UBC Geodata</a>. Paths date to 2016. This map shows buildings, not accessible routes or entrances. Locate me uses your device position on this screen only. The circle shows estimated accuracy. Position may drift indoors. No location history is stored.</details></section>`
 }
 function buildingMatches(){return campusList()}
@@ -124,10 +124,10 @@ function choose(p){current=p;mode=p.onlyLift?'lift':prefs.mode;start=0}
 function explore(){
  const saved=page==='saved'
  $('main').innerHTML=`<section class="hero ${saved?'short':''}"><div class="eyebrow">${saved?'Your shortcuts':'Campus guide'}</div><h1>${saved?'Saved places':'Where to?'}</h1>
- <form role="search">${icon('search')}<input id="query" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="matches" aria-label="Find a destination" placeholder="Room, building or amenity" value="${esc(query)}" autocomplete="off" maxlength="90">${button('clear',icon('close'),'square','type="button" aria-label="Clear search" '+(query?'':'hidden'))}<div id="matches" role="listbox" aria-label="Top matches" hidden></div></form></section>
+ <form role="search">${icon('search')}<input id="query" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="matches" aria-label="Find a destination" placeholder="Room, building, food or amenity" value="${esc(query)}" autocomplete="off" maxlength="90">${button('clear',icon('close'),'square','type="button" aria-label="Clear search" '+(query?'':'hidden'))}<div id="matches" role="listbox" aria-label="Top matches" hidden></div></form></section>
  ${trip?button('resume',icon('go')+'Resume · '+trip.p.title+icon('arrow'),'resume'):''}
  <div class="split explorer">${mapPanel()}<section class="directory"><div class="row"><h2>${saved?'Bookmarks':'Destinations'}</h2>${saved?'':`<select id="filter" aria-label="Filter destinations">${[...modes,...(prefs.history?['Recent']:[])].map(v=>`<option value="${v}" ${v===filter?'selected':''}>${v==='All'?'All buildings':v}</option>`).join('')}</select>`}</div>
- ${saved?'':'<div class="browse scopes">'+modes.slice(1,6).map(m=>button("scope:"+m,m)).join("")+'</div><div class="browse">'+button('lookup:ICCS','ICCS rooms')+button('lookup:Sauder','Sauder rooms')+'<select aria-label="Browse floor" id="floorPick"><option value="">All floors</option>'+['B1','0','1','2','3','4','5','6','7','8'].map(v=>'<option value="'+v+'">Floor '+v+'</option>').join('')+'</select>'+'</div>'}<span id="count"  role="status" class="sr"></span><div id="list"></div></section></div>`
+ ${saved?'':'<div class="browse scopes">'+modes.slice(1,7).map(m=>button("scope:"+m,m)).join("")+'</div><div class="browse">'+button('lookup:All rooms','Browse rooms')+'<select aria-label="Browse floor" id="floorPick"><option value="">All floors</option>'+['B1','0','1','2','3','4','5','6','7','8'].map(v=>'<option value="'+v+'">Floor '+v+'</option>').join('')+'</select>'+'</div>'}<span id="count"  role="status" class="sr"></span><div id="list"></div></section></div>`
  mountMap();cards()
  if($('#floorPick'))$('#floorPick').onchange=e=>{
   const base=/^(ICCS|ICICS|SAUDER|ANGU|HA)\b/i.exec(query)?.[0]||''
@@ -136,7 +136,7 @@ function explore(){
  }
  $('#query').oninput=e=>{if(page==='home'&&filter!=='All'&&/^(ICCS|ICICS|HA |Sauder|ANGU|X?\d)/i.test(e.target.value)){filter='All';$('#filter').value='All'}if($('#floorPick'))$('#floorPick').value='';query=e.target.value;$('[data-act=clear]').hidden=!query;cards()}
  attachSearch()
- if($('#filter'))$('#filter').onchange=e=>{filter=e.target.value;overview();cards()}
+ if($('#filter'))$('#filter').onchange=e=>{filter=e.target.value;if(filter==='Food')countUse('food');overview();cards()}
 }
 function detail(){
  const p=current,route=steps(p,mode)
@@ -170,12 +170,12 @@ function say(text,short=text){
  silence()
  const rate={Normal:1,Slow:.8,Fast:1.2}[prefs.speed]
  function fallback(){
-  if(!prompts[short])return notify('No recording for this step.')
+  if(!prompts[short]||typeof Audio==='undefined')return notify('Device speech unavailable. Directions are shown on screen.')
   const a=player=new Audio('data:audio/mpeg;base64,'+prompts[short])
   a.playbackRate=rate
   a.play().catch(()=>{if(a===player)notify('Audio unavailable. Check media permissions and volume.')})
  }
- if(!synth||failedVoice||!speechSynthesis.getVoices().some(v=>v.lang.startsWith('en')))return fallback()
+ if(!synth||failedVoice)return fallback()
  const u=utterance=new SpeechSynthesisUtterance(text)
  u.lang='en-CA';u.rate=rate
  u.onerror=e=>{
@@ -190,8 +190,9 @@ function guide(){
  const [name,desc]=route[index]
  $('main').innerHTML=`<div class="row"><h2>${p.title}</h2>${button('pause','Pause','text')}</div>
  <div class="split"><section class="panel guide"><div class="row"><span class="eyebrow">Step ${index+1} of ${route.length}</span>${speech?button('say',icon('sound'),'square','aria-label="Read step aloud"'):''}</div>
+ <div class="voiceBar">${voiceButtons()}</div>
  <progress max="${route.length}" value="${index+1}"></progress>
- <h1>${name}</h1><p>${desc}</p>
+ <div aria-live="polite" aria-atomic="true"><h1>${name}</h1><p>${desc}</p></div>
  ${data.notes[p.id]?'<p class="notice">Your note · '+esc(data.notes[p.id])+'</p>':''}
  <div class="row">${button('prev',icon('back'),'square','aria-label="Previous step" '+(!index?'disabled':''))}${button('next',index===route.length-1?'I’ve arrived '+icon('check'):'Next step '+icon('arrow'),'primary')}</div>
  ${button('lost','Find a familiar landmark','text')}<small>Advance manually. Follow posted signs and check lift availability on site.</small><p class="guideLink">${photoLink(p)}</p></section>
@@ -209,13 +210,17 @@ function settings(){
  $('main').innerHTML=`<div class="settings"><h1>Settings</h1><p>${volatile?'Storage unavailable. Changes only last in this tab.':'Changes are saved in this browser.'}</p>
  <h2>Directions</h2><section class="panel">
  ${setting('mode','Preferred route','Applies when opening a destination. A lift or ramp may be required. ',[['lift','Avoid stairs'],['stairs','Use stairs']])}
- ${speech?setting('voice','Read steps aloud','Hear each instruction and the arrival confirmation.')+setting('speed','Speech speed','Device voice or offline recording.',options('Slow Normal Fast'))+button('test','Test voice','text'):'<p>This browser does not support speech.</p>'}</section>
+ ${speech?setting('voice','Read steps aloud','Hear outdoor path previews, indoor steps and arrival. Your device may use an online voice.')+setting('speed','Speech speed','Device voice or offline recording.',options('Slow Normal Fast'))+button('test','Test voice','text'):'<p>This browser does not support speech.</p>'}</section>
  <h2>Appearance</h2><section class="panel">
  ${setting('theme','Theme','System follows your device.',[['system','System'],['light','Light'],['dark','Dark']])}
  ${setting('size','Text size','Scales text throughout the app.',options('Standard Large Largest'))}
  ${setting('contrast','Higher contrast','Strengthen text and outlines.')}
  ${setting('motion','Reduce motion','Disable interface transitions.')}</section>
+ <h2>Use as an app</h2><section class="panel">${installed()?'<p>Running in app mode.</p>':button('install','Install Waypoint','primary')+'<p>Open directly from your home screen. Offline access starts once the campus files are cached.</p>'}</section>
  <h2>Privacy and data</h2><section class="panel">
+ ${button('privacy','Privacy notice & terms','text')}
+ <div class="row field"><label for="metrics">Count usage on this device<small>Optional. Turning this off deletes the counts.</small></label><input type="checkbox" role="switch" id="metrics" ${usage?'checked':''}></div>
+ <small id="totals">${usageText()}</small>
  ${setting('history','Remember recent places','Turning this off clears recent destinations.')}
  <p>Location is optional and never saved. Bookmarks and personal notes stay in this browser.</p>
  ${button('clearHistory','Clear recent places','text',data.recent.length?'':'disabled')}
@@ -239,6 +244,7 @@ function render(){
  $('main').focus({preventScroll:true});window.scrollTo(0,0)
 }
 function launch(){
+ countUse('guides')
  const route=steps(current,mode).slice(start)
  trip={p:current,mode,start,route}
  if(prefs.history)data.recent=[current.id,...data.recent.filter(id=>id!==current.id)]
@@ -257,9 +263,9 @@ function act(action){
  case 'return':page=origin;break
  case 'clear':if($('#floorPick'))$('#floorPick').value='';query='';$('#query').value='';$('[data-act=clear]').hidden=true;cards();$('#query').focus();return
  case 'scope':
-   filter=filter===value?'All':value;query='';overview();render();return
+   filter=filter===value?'All':value;if(filter==='Food')countUse('food');query='';overview();render();return
  case 'lookup':
-   filter='All';$('#filter').value='All';$('#query').value=value;$('#query').oninput({target:$('#query')});return
+   filter='All';query=value;overview();render();$('.roomIndex')?.scrollIntoView({block:'nearest'});return
  case 'room':
    history.pushState({room:true},'', '#room/'+value);openRoom(value);return
  case 'roomBack':
@@ -298,16 +304,35 @@ function act(action){
  case 'resume':current=trip.p;mode=trip.mode;start=trip.start;page='guide';break
  case 'prev':index=Math.max(0,index-1);break
  case 'next':if(++index===trip.route.length){trip=null;page='done';if(prefs.voice)say('Route complete. '+current.title,'Route complete.')}break
- case 'say':say(trip.route[index].join('. '),trip.route[index][1]);return
+ case 'muteNow':return
+ case 'toggleVoice':
+  prefs.voice=!prefs.voice;persist()
+  document.querySelectorAll('[data-act="toggleVoice"]').forEach(el=>{
+   el.textContent=prefs.voice?'Voice on':'Voice off'
+   el.setAttribute('aria-pressed',String(prefs.voice))
+  })
+  if(!prefs.voice)return
+  if(page==='guide'){act('say');return}
+  if(currentPath())act('readTrail')
+  else say('Spoken directions are on.')
+  return
+ case 'readTrail':if(currentPath())say(pathSummary(campus.selected,currentPath()));return
+ case 'say':say('Step '+(index+1)+' of '+trip.route.length+'. '+trip.route[index].join('. '),trip.route[index][1]);return
  case 'test':say('Waypoint. Continue straight to the information desk.');return
  case 'lost':
   modal('Where are you?',`<p>Select a landmark to resume directions from there.</p>`+steps(trip.p,trip.mode).map(([name],i)=>button('jump:'+i,name+icon('right'),'jump')).join(''));return
  case 'jump':start=Number(value);launch();return
+ case 'install':installApp();return
+ case 'privacy':privacyDialog(false);return
  case 'close':return
  case 'erase':case 'reset':case 'clearHistory':
-  modal(a==='erase'?'Erase all local data?':a==='reset'?'Reset preferences?':'Clear recent places?',`<p>${a==='erase'?'This removes bookmarks, notes, recent places, route progress and settings.':a==='reset'?'Your bookmarks, notes and recent places will stay.':'Saved places and notes will stay.'}</p>${button('confirm:'+a,'Confirm','primary')}${button('close','Cancel','text')}`);return
+  modal(a==='erase'?'Erase all local data?':a==='reset'?'Reset preferences?':'Clear recent places?',`<p>${a==='erase'?'This removes bookmarks, notes, recent places, route progress, settings, usage counts and first-visit choices.':a==='reset'?'Your bookmarks, notes and recent places will stay.':'Saved places and notes will stay.'}</p>${button('confirm:'+a,'Confirm','primary')}${button('close','Cancel','text')}`);return
  case 'confirm':
-  if(value==='erase'){data=restore(null);trip=null}
+  if(value==='erase'){
+   data=restore(null);prefs=data.prefs;trip=null;usage=null;accepted=false
+   try{[key,usageKey,termsKey].forEach(k=>localStorage.removeItem(k))}catch{}
+   page='home';filter='All';query='';overview();render();privacyDialog(true);return
+  }
   if(value==='reset')data.prefs={...defaults}
   if(value==='clearHistory')data.recent=[]
   prefs=data.prefs;persist('Updated');break
@@ -321,6 +346,7 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('change',e=>{
  const t=e.target
+ if(t.id==='metrics'){setUsage(t.checked);$('#totals').textContent=usageText();return}
  if(t.id==='from'){start=Number(t.value);drawDetail();$('#from').focus({preventScroll:true})}
  const k=t.dataset.pref
  if(!k)return
@@ -329,7 +355,74 @@ document.addEventListener('change',e=>{
  if(speech)silence()
  persist();theme();if(k==='voice'&&prefs.voice)say('Spoken directions are on.')
 })
+function voiceButtons(){
+ if(!speech)return ''
+ return button('toggleVoice',prefs.voice?'Voice on':'Voice off','','aria-pressed="'+prefs.voice+'"')+button('muteNow','Stop audio')
+}
+const usageKey='waypoint.counts.v1',termsKey='waypoint.terms.v1'
+const counters={browser:'browser opens',app:'app opens',food:'food filters',rooms:'room views',paths:'path previews',guides:'guide starts'}
+let usage=null,accepted=false,installPrompt
+try{
+ accepted=localStorage.getItem(termsKey)==='yes'||(localStorage.getItem(termsKey)===null&&!!localStorage.getItem(key))
+ const raw=JSON.parse(localStorage.getItem(usageKey))
+ if(accepted&&raw&&typeof raw==='object')usage=Object.fromEntries(Object.keys(counters).map(k=>[k,Number.isSafeInteger(raw[k])&&raw[k]>0?raw[k]:0]))
+}catch{}
+function usageText(){
+ return usage?Object.entries(counters).map(([k,v])=>(usage[k]||0)+' '+v).join(' · '):'No usage counts saved.'
+}
+function setUsage(on){
+ usage=on?usage||{}:null
+ try{
+  if(on)localStorage.setItem(usageKey,JSON.stringify(usage))
+  else localStorage.removeItem(usageKey)
+ }catch{notify('Browser storage unavailable. Changes only apply in this tab.')}
+}
+function countUse(k){
+ if(!accepted||!usage)return
+ usage[k]=(usage[k]||0)+1
+ setUsage(true)
+}
+window.addEventListener('storage',e=>{
+ if(!e.key||e.key===usageKey&&!e.newValue){
+  usage=null
+  if($('#metrics')){$('#metrics').checked=false;$('#totals').textContent=usageText()}
+ }
+})
+function privacyDialog(first){
+ dialog.innerHTML='<div class="eyebrow">Waypoint · UBC Vancouver</div><h2 id="caption">Privacy & terms</h2>'+
+ '<p>Settings, saved places, notes and optional recent places stay in this browser. Locate me uses your position while the map is open. Waypoint never saves your coordinates.</p>'+
+ '<p>Optional counts cover app and browser opens, room views, food filters and route use. They stay here and exclude search text and browsing history. Turn off counting in Settings to delete them.</p>'+
+ '<details><summary>Hosting, audio and links</summary><p>The host may log web requests. Device speech may send directions to your voice provider. Booking and dining links open external sites with their own policies.</p></details>'+
+ '<p>Use this independent guide for planning. Paths date to 2016. Verify access, signs and closures on site. Waypoint cannot guarantee step-free routes or room availability.</p>'+
+ (first?'<label class="choice"><input type="checkbox" id="agree">I’ve read the privacy notice and agree to the terms.</label><label class="choice"><input type="checkbox" id="opt">Count usage on this device (optional)</label><button class="primary" id="accept" disabled>Explore campus</button>':button('close','Done','primary'))
+ dialog.oncancel=first?e=>e.preventDefault():null
+ if(first){
+  $('#agree').onchange=e=>{$('#accept').disabled=!e.target.checked}
+  $('#accept').onclick=()=>{
+   if(!$('#agree').checked)return
+   accepted=true
+   try{localStorage.setItem(termsKey,'yes')}catch{}
+   setUsage($('#opt').checked)
+   countUse(installed()?'app':'browser')
+   dialog.oncancel=null;dialog.close();$('main').focus()
+  }
+ }
+ dialog.showModal()
+}
+function installed(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
+window.addEventListener('appinstalled',()=>{installPrompt=null;notify('Waypoint installed')})
+async function installApp(){
+ if(installPrompt){
+  const prompt=installPrompt;installPrompt=null
+  try{await prompt.prompt();return}catch{}
+ }
+ modal('Install Waypoint','<p><strong>iPhone or iPad</strong><br>In Safari, tap Share, then Add to Home Screen. Enable Open as Web App if offered and tap Add.</p><p><strong>Android</strong><br>In Chrome, open the menu, choose Add to Home screen, then Install.</p><p><strong>Desktop</strong><br>Use the install option in your browser’s address bar or menu if available.</p>')
+}
+
 render();syncRoom()
+if(typeof dialog.showModal==='function'&&!accepted)privacyDialog(true)
+else if(accepted)countUse(installed()?'app':'browser')
 
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
  navigator.serviceWorker.register('./sw.js').catch(()=>notify('Offline cache unavailable. Keep this page open for directions.'))
